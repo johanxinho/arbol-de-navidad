@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin — Árbol de Navidad</title>
+  <style>
+    :root {
+      --bg: #0b1126; --card: #141d3d; --border: rgba(255,255,255,.12);
+      --ink: #f4ecd8; --gold: #f4c95d; --red: #ff6b7d; --green: #8ff0b5;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      min-height: 100vh; background: var(--bg); color: var(--ink);
+      font-family: Georgia, 'Times New Roman', serif;
+      background-image: radial-gradient(1.5px 1.5px at 20% 30%, rgba(255,255,255,.7), transparent),
+        radial-gradient(1px 1px at 70% 15%, rgba(255,255,255,.5), transparent),
+        radial-gradient(1.5px 1.5px at 85% 60%, rgba(255,255,255,.4), transparent);
+    }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 32px 18px 60px; }
+    h1 { color: var(--gold); font-size: 1.6rem; text-align: center; margin-bottom: 6px; }
+    .sub { text-align: center; opacity: .7; font-size: .9rem; margin-bottom: 26px; }
+    .card {
+      background: var(--card); border: 1.5px solid var(--border); border-radius: 18px;
+      padding: 22px; margin-bottom: 18px;
+    }
+    .gate { display: flex; flex-direction: column; gap: 12px; max-width: 420px; margin: 0 auto; }
+    input[type="password"], input[type="text"] {
+      background: rgba(9,16,38,.7); border: 1.5px solid var(--border); border-radius: 12px;
+      color: var(--ink); font-size: 1rem; padding: 13px 15px; width: 100%;
+    }
+    input:focus { outline: none; border-color: var(--gold); }
+    button {
+      background: linear-gradient(180deg, #2d5a3d, #1f4030); color: #fff;
+      border: 1.5px solid rgba(255,255,255,.18); border-radius: 12px;
+      font-size: 1rem; font-weight: 700; padding: 13px 20px; cursor: pointer;
+    }
+    button:active { transform: scale(.98); }
+    .err { color: var(--red); font-size: .9rem; min-height: 1.2em; text-align: center; }
+    .hidden { display: none !important; }
+    .stats { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 6px; }
+    .stat {
+      background: rgba(244,201,93,.1); border: 1px dashed var(--gold); border-radius: 12px;
+      padding: 8px 14px; font-size: .85rem;
+    }
+    .stat b { color: var(--gold); }
+    .msg-card {
+      background: rgba(255,255,255,.04); border: 1px solid var(--border);
+      border-radius: 14px; padding: 14px 16px; margin-bottom: 10px;
+    }
+    .msg-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: .78rem; opacity: .85; margin-bottom: 6px; }
+    .chip { background: rgba(255,255,255,.09); border-radius: 999px; padding: 3px 10px; }
+    .chip.arbol { color: var(--gold); font-weight: 700; }
+    .chip.papel-rojo { border: 1px solid #ff6b7d; color: #ff9dab; }
+    .chip.papel-dorado { border: 1px solid #f4c95d; color: #ffe09a; }
+    .chip.papel-verde { border: 1px solid #8ff0b5; color: #b8ffd2; }
+    .chip.papel-azul { border: 1px solid #7ec8ff; color: #b6e2ff; }
+    .chip.papel-morado { border: 1px solid #a68cff; color: #c9b8ff; }
+    .chip.papel-plateado { border: 1px solid #dfe7f2; color: #eef3fa; }
+    .msg-text { font-size: 1rem; line-height: 1.5; }
+    .msg-de { color: var(--green); font-size: .88rem; margin-top: 6px; }
+    .foot { text-align: center; opacity: .55; font-size: .78rem; margin-top: 30px; }
+    a { color: var(--gold); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>🔐 Panel de admin</h1>
+    <p class="sub">Todos los regalos de todos los árboles · Árbol de Navidad</p>
+
+    <div class="card" id="gate-card">
+      <div class="gate">
+        <input type="password" id="pwd" placeholder="Contraseña de admin" autocomplete="current-password" />
+        <button id="btn-enter">Entrar al panel 🎄</button>
+        <p class="err" id="gate-err"></p>
+      </div>
+    </div>
+
+    <div class="hidden" id="panel">
+      <div class="card">
+        <div class="stats" id="stats"></div>
+        <button id="btn-refresh" style="margin-top:10px">🔄 Actualizar</button>
+        <button id="btn-logout" style="margin-top:10px; margin-left:8px; opacity:.75">Salir</button>
+      </div>
+      <div id="list"></div>
+    </div>
+
+    <p class="foot"><a href="./">← Volver al árbol</a> · Uso privado del administrador</p>
+  </div>
+
+  <script>
+    const FN_URL = 'https://oavqxmsyhmtnnwkyiycr.supabase.co/functions/v1/admin-mensajes';
+    const $ = (s) => document.querySelector(s);
+
+    async function cargar(password) {
+      const res = await fetch(FN_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password }),
+      });
+      if (!res.ok) {
+        const e = await res.json().catch(() => ({}));
+        throw new Error(e.error || 'Error ' + res.status);
+      }
+      return res.json();
+    }
+
+    function fmt(fecha) {
+      return new Date(fecha).toLocaleDateString('es-CO', { day: 'numeric', month: 'long', year: 'numeric' })
+        + ' · ' + new Date(fecha).toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function pintar(data) {
+      const stats = $('#stats');
+      const nombres = Object.fromEntries((data.arboles || []).map(a => [a.slug, a.nombre]));
+      let html = `<div class="stat">🎁 <b>${data.total}</b> regalos en total</div>`;
+      for (const [slug, n] of Object.entries(data.porArbol || {})) {
+        html += `<div class="stat">🎄 ${nombres[slug] || slug}: <b>${n}</b></div>`;
+      }
+      stats.innerHTML = html;
+
+      const list = $('#list');
+      list.innerHTML = '';
+      for (const m of data.mensajes || []) {
+        const card = document.createElement('div');
+        card.className = 'msg-card';
+        card.innerHTML = `
+          <div class="msg-head">
+            <span class="chip arbol">🎄 ${nombres[m.arbol] || m.arbol}</span>
+            <span class="chip papel-${m.ornamento}">papel ${m.ornamento}</span>
+            <span class="chip">${fmt(m.created_at)}</span>
+          </div>
+          <p class="msg-text"></p>
+          <p class="msg-de">De: <b></b></p>`;
+        card.querySelector('.msg-text').textContent = m.mensaje;
+        card.querySelector('.msg-de b').textContent = m.nombre || '(sin nombre)';
+        list.appendChild(card);
+      }
+    }
+
+    async function entrar() {
+      const pwd = $('#pwd').value;
+      $('#gate-err').textContent = '';
+      $('#btn-enter').disabled = true;
+      $('#btn-enter').textContent = 'Abriendo… ⏳';
+      try {
+        const data = await cargar(pwd);
+        sessionStorage.setItem('admin_pwd', pwd);
+        $('#gate-card').classList.add('hidden');
+        $('#panel').classList.remove('hidden');
+        pintar(data);
+      } catch (e) {
+        $('#gate-err').textContent = '❌ ' + e.message;
+      } finally {
+        $('#btn-enter').disabled = false;
+        $('#btn-enter').textContent = 'Entrar al panel 🎄';
+      }
+    }
+
+    $('#btn-enter').addEventListener('click', entrar);
+    $('#pwd').addEventListener('keydown', (e) => { if (e.key === 'Enter') entrar(); });
+    $('#btn-refresh').addEventListener('click', async () => {
+      try { pintar(await cargar(sessionStorage.getItem('admin_pwd'))); } catch {}
+    });
+    $('#btn-logout').addEventListener('click', () => {
+      sessionStorage.removeItem('admin_pwd');
+      $('#panel').classList.add('hidden');
+      $('#gate-card').classList.remove('hidden');
+      $('#pwd').value = '';
+    });
+
+    // si ya abrió el panel en esta pestaña, no pedir de nuevo
+    const saved = sessionStorage.getItem('admin_pwd');
+    if (saved) {
+      cargar(saved).then((data) => {
+        $('#gate-card').classList.add('hidden');
+        $('#panel').classList.remove('hidden');
+        pintar(data);
+      }).catch(() => sessionStorage.removeItem('admin_pwd'));
+    }
+  </script>
+</body>
+</html>
