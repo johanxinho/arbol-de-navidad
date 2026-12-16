@@ -663,16 +663,27 @@ elForm.addEventListener('submit', async (e) => {
 
   try {
     const res = await fetch(REST + '/arbol_deseos', {
-      method: 'POST', headers: { ...HEADERS, Prefer: 'return=representation' },
+      method: 'POST', headers: { ...HEADERS, Prefer: 'return=minimal' },
       body: JSON.stringify([{ arbol: slug, nombre, mensaje, ornamento: wishWrap }]),
     });
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
       throw new Error(detail.message || 'No se pudo colgar el regalo (' + res.status + ')');
     }
-    const [row] = await res.json();
+    // La fila no se puede releer hasta el 25 (bloqueo del servidor), así que
+    // recuperamos sus metadatos por la vista regalos_meta, que siempre es legible.
+    let giftId = 'tmp-' + Date.now();
+    let giftDate = new Date().toISOString();
+    try {
+      const metaRes = await fetch(REST + '/regalos_meta?arbol=eq.' + encodeURIComponent(slug)
+        + '&select=id,created_at&order=created_at.desc&limit=1', { headers: HEADERS });
+      if (metaRes.ok) {
+        const [meta] = await metaRes.json();
+        if (meta) { giftId = meta.id; giftDate = meta.created_at; }
+      }
+    } catch { /* se usa el respaldo temporal */ }
 
-    regalos.push({ id: row.id, arbol: slug, nombre, ornamento: wishWrap, created_at: row.created_at });
+    regalos.push({ id: giftId, arbol: slug, nombre, ornamento: wishWrap, created_at: giftDate });
     lastSigRegalos = regalos.map((r) => r.id).join(',');
     renderAll();
 
@@ -681,12 +692,12 @@ elForm.addEventListener('submit', async (e) => {
     sparkle(slot.x, slot.y);
 
     // Confirmación: el regalo quedó guardado y se abrirá el 25
-    $('#tag-orn').innerHTML = svgGift(wishWrap, row.id, nombre, 64);
+    $('#tag-orn').innerHTML = svgGift(wishWrap, giftId, nombre, 64);
     $('#tag-msg').textContent = isNavidad()
       ? mensaje
       : 'Tu regalo quedó guardado bajo el árbol. Se abrirá el 25 de diciembre. 🎄';
     $('#tag-author').textContent = nombre;
-    $('#tag-date').textContent = 'empaquetado el ' + fmtDate(row.created_at);
+    $('#tag-date').textContent = 'empaquetado el ' + fmtDate(giftDate);
     $('#tag-lock').classList.toggle('hidden', isNavidad());
     $('#tag-ai').classList.add('hidden');
     elModal.classList.remove('hidden');
