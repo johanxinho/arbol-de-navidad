@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Árbol de Navidad — Un regalo lleno de mensajes lindos</title>
+  <meta name="description" content="Decora el árbol de Navidad y deja un mensaje lindo para este 25 de diciembre. Un regalo hecho de deseos." />
+  <meta name="theme-color" content="#0a1128" />
+  <meta property="og:title" content="🎄 Árbol de Navidad — deja tu mensaje lindo" />
+  <meta property="og:description" content="Decora el árbol y cuelga tu deseo para este 25 de diciembre." />
+  <meta property="og:type" content="website" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- Cielo: estrellas + luna -->
+  <div class="sky" aria-hidden="true">
+    <div class="stars" id="stars"></div>
+    <div class="moon"></div>
+    <div class="aurora"></div>
+  </div>
+  <canvas id="snow" aria-hidden="true"></canvas>
+
+  <!-- Barra superior -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-ico" aria-hidden="true">🎄</span>
+      <span class="brand-txt">Árbol de Navidad</span>
+    </div>
+    <div class="topbar-actions">
+      <button class="chip" id="btn-countdown" title="Cuenta regresiva para Navidad">🎅 <span id="countdown">…</span></button>
+      <button class="chip chip-ghost" id="btn-share" title="Copiar el enlace de este árbol">🔗 Compartir</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- HÉROE: el árbol -->
+    <section class="hero">
+      <p class="pretitle">Un regalo hecho de deseos · 25 de diciembre</p>
+
+      <h1 class="title">
+        <span class="title-the">El árbol de</span>
+        <span class="title-name" id="owner-name">Johan</span>
+        <button class="edit-name" id="btn-edit-name" title="Cambiar el nombre del árbol" aria-label="Cambiar el nombre del árbol">✏️</button>
+      </h1>
+
+      <p class="subtitle">Colgaron <strong id="count-deseos">…</strong> deseos en sus ramas.<br/>Toca una luz del árbol para leer cada mensaje. 🕯️</p>
+
+      <!-- Escena del árbol -->
+      <div class="scene">
+        <div class="hill"></div>
+        <div class="tree-wrap" id="tree-wrap">
+          <!-- destellos al colocar adornos -->
+          <div class="ornaments" id="ornaments"></div>
+          <svg class="tree" viewBox="0 0 400 560" aria-hidden="true">
+            <defs>
+              <linearGradient id="gFrond" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#2f7d4f"/>
+                <stop offset=".55" stop-color="#1d5b38"/>
+                <stop offset="1" stop-color="#0d3b25"/>
+              </linearGradient>
+              <linearGradient id="gFrondDark" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#1d5b38"/>
+                <stop offset="1" stop-color="#082b1a"/>
+              </linearGradient>
+              <linearGradient id="gPot" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#b8452e"/>
+                <stop offset="1" stop-color="#7d2b1c"/>
+              </linearGradient>
+              <linearGradient id="gStar" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0" stop-color="#ffe9a3"/>
+                <stop offset="1" stop-color="#f4b942"/>
+              </linearGradient>
+              <radialGradient id="gGlow" cx=".5" cy=".5" r=".5">
+                <stop offset="0" stop-color="#ffe9a3" stop-opacity=".9"/>
+                <stop offset="1" stop-color="#ffe9a3" stop-opacity="0"/>
+              </radialGradient>
+            </defs>
+
+            <!-- Sombra en el suelo -->
+            <ellipse cx="200" cy="528" rx="120" ry="14" fill="#000" opacity=".35"/>
+
+            <!-- Tronco y maceta -->
+            <rect x="184" y="470" width="32" height="40" rx="6" fill="#5a3a24"/>
+            <path d="M160 508 h80 l14 40 a8 8 0 0 1 -8 8 h-92 a8 8 0 0 1 -8 -8 z" fill="url(#gPot)"/>
+            <rect x="150" y="512" width="100" height="10" rx="5" fill="#f4c95d" opacity=".9"/>
+
+            <!-- Ramas (capas con borde ondulado) -->
+            <path d="M200 58 L150 132 Q168 122 178 134 Q190 124 200 136 Q210 124 222 134 Q232 122 250 132 Z" fill="url(#gFrond)"/>
+            <path d="M200 104 L128 208 Q148 194 162 210 Q178 196 194 214 Q210 196 226 210 Q240 194 254 208 Q262 200 272 208 Z" fill="url(#gFrond)"/>
+            <path d="M200 158 L104 288 Q130 270 148 290 Q166 272 186 294 Q204 272 224 290 Q242 272 260 290 Q278 270 296 288 Z" fill="url(#gFrond)"/>
+            <path d="M200 220 L78 372 Q110 350 132 376 Q156 352 180 380 Q200 354 222 378 Q244 352 268 376 Q290 350 322 372 Z" fill="url(#gFrond)"/>
+            <path d="M200 288 L52 462 Q92 436 120 468 Q148 438 176 474 Q200 442 226 472 Q252 438 280 466 Q308 436 348 462 Z" fill="url(#gFrond)"/>
+
+            <!-- Capas de sombra interna para volumen -->
+            <path d="M200 288 L52 462 Q92 436 120 468 Q148 438 176 474 Q200 442 226 472 Q252 438 280 466 Q308 436 348 462 Z" fill="url(#gFrondDark)" opacity=".45" transform="translate(0,14) scale(1,0.92) translate(-0,-25)"/>
+            <path d="M200 220 L78 372 Q110 350 132 376 Q156 352 180 380 Q200 354 222 378 Q244 352 268 376 Q290 350 322 372 Z" fill="url(#gFrondDark)" opacity=".4" transform="translate(0,12) scale(1,0.9) translate(0,-24)"/>
+
+            <!-- Guirnalda -->
+            <path class="garland" d="M170 130 Q200 150 230 130" fill="none"/>
+            <path class="garland" d="M148 208 Q176 232 204 210 Q232 232 256 208" fill="none"/>
+            <path class="garland" d="M124 288 Q150 316 178 292 Q206 318 234 292 Q262 316 282 288" fill="none"/>
+            <path class="garland" d="M100 372 Q130 404 160 376 Q192 408 224 376 Q256 408 288 376 Q312 402 336 372" fill="none"/>
+            <path class="garland" d="M72 462 Q108 498 144 466 Q180 502 216 464 Q252 502 288 464 Q322 498 344 462" fill="none"/>
+
+            <!-- Estrella punta con halo -->
+            <circle class="star-glow" cx="200" cy="44" r="42" fill="url(#gGlow)"/>
+            <path class="top-star" d="M200 18 L208 38 L229 40 L213 54 L218 75 L200 63 L182 75 L187 54 L171 40 L192 38 Z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Panel de decoración local -->
+      <div class="decor-panel" role="group" aria-label="Decora el árbol">
+        <p class="decor-title">✨ Decora el árbol</p>
+        <div class="decor-picker" id="decor-picker">
+          <button class="decor-btn" data-t="bola" title="Bolas de colores"><span class="mini mini-bola"></span>Bolas</button>
+          <button class="decor-btn" data-t="estrella" title="Estrellitas doradas"><span class="mini mini-estrella"></span>Estrellas</button>
+          <button class="decor-btn" data-t="campana" title="Campanitas"><span class="mini mini-campana">🔔</span>Campanas</button>
+          <button class="decor-btn" data-t="regalo" title="Regalitos"><span class="mini mini-regalo">🎁</span>Regalos</button>
+          <button class="decor-btn" data-t="luz" title="Lucecitas parpadeantes"><span class="mini mini-luz"></span>Luces</button>
+        </div>
+        <div class="decor-hint" id="decor-hint">Elige un adorno y toca el árbol para colgarlo</div>
+        <button class="link-danger" id="btn-clear-decor">Quitar mi decoración</button>
+      </div>
+    </section>
+
+    <!-- FORMULARIO: dejar mensaje -->
+    <section class="card form-card" id="deseo">
+      <h2 class="card-title">🎁 Deja tu mensaje lindo <span class="for-name" id="for-name">para Johan</span></h2>
+      <p class="card-sub">Se colgará como adorno en el árbol para siempre. ✨</p>
+
+      <form id="form-deseo" novalidate>
+        <label class="field">
+          <span>Tu nombre</span>
+          <input type="text" id="f-nombre" maxlength="60" placeholder="¿Quién deja este deseo?" autocomplete="name" />
+        </label>
+
+        <label class="field">
+          <span>Tu mensaje <em id="char-left">500</em></span>
+          <textarea id="f-mensaje" rows="4" maxlength="500" placeholder="Escribe algo lindo para este 25 de diciembre…"></textarea>
+        </label>
+
+        <div class="field">
+          <span>Elige el adorno con el que se colgará</span>
+          <div class="orn-picker" id="orn-picker">
+            <button type="button" class="orn-opt" data-t="bola" aria-label="Bola"><span class="mini mini-bola"></span></button>
+            <button type="button" class="orn-opt" data-t="estrella" aria-label="Estrella"><span class="mini mini-estrella"></span></button>
+            <button type="button" class="orn-opt" data-t="campana" aria-label="Campana"><span class="mini mini-campana">🔔</span></button>
+            <button type="button" class="orn-opt" data-t="regalo" aria-label="Regalo"><span class="mini mini-regalo">🎁</span></button>
+            <button type="button" class="orn-opt" data-t="luz" aria-label="Luz"><span class="mini mini-luz"></span></button>
+          </div>
+        </div>
+
+        <button type="submit" class="btn-primary" id="btn-send">
+          <span class="btn-label">Colgar mi deseo en el árbol 🌟</span>
+        </button>
+        <p class="form-msg" id="form-msg" role="status"></p>
+      </form>
+    </section>
+
+    <!-- MURO DE DESEOS -->
+    <section class="wall" id="muro">
+      <h2 class="wall-title">📜 Muro de deseos</h2>
+      <p class="wall-sub">Todos los mensajes colgados en el árbol, del más reciente al primero.</p>
+      <div class="wall-grid" id="wall-grid"></div>
+      <p class="wall-empty hidden" id="wall-empty">Todavía no hay deseos… ¡sé el primero en colgar uno! 🌟</p>
+    </section>
+
+    <footer class="foot">
+      <p>Hecho con ❤️ y nieve para la Navidad · <span id="foot-year"></span></p>
+      <p class="foot-small">Los deseos se guardan en la nube y brillan para todos. ✨</p>
+    </footer>
+  </main>
+
+  <!-- Modal de deseo -->
+  <div class="modal hidden" id="modal" role="dialog" aria-modal="true" aria-label="Deseo navideño">
+    <div class="modal-backdrop" data-close></div>
+    <div class="tag" id="tag">
+      <button class="tag-close" data-close aria-label="Cerrar">✕</button>
+      <div class="tag-hole"></div>
+      <div class="tag-orn" id="tag-orn"></div>
+      <p class="tag-msg" id="tag-msg"></p>
+      <p class="tag-author" id="tag-author"></p>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
