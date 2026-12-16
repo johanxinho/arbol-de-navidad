@@ -89,6 +89,24 @@
             <path d="M160 508 h80 l14 40 a8 8 0 0 1 -8 8 h-92 a8 8 0 0 1 -8 -8 z" fill="url(#gPot)"/>
             <rect x="150" y="512" width="100" height="10" rx="5" fill="#f4c95d" opacity=".9"/>
 
+            <!-- Regalitos bajo el árbol -->
+            <g class="gifts">
+              <rect x="96" y="486" width="52" height="36" rx="4" fill="#d64550"/>
+              <rect x="92" y="478" width="60" height="10" rx="4" fill="#a82b3a"/>
+              <rect x="117" y="478" width="10" height="44" fill="#f4c95d"/>
+              <path d="M122 478 c-9 -13 -21 -6 -12 0 Z M122 478 c9 -13 21 -6 12 0 Z" fill="#f4c95d"/>
+
+              <rect x="252" y="492" width="46" height="30" rx="4" fill="#2f6fb3"/>
+              <rect x="248" y="484" width="54" height="10" rx="4" fill="#1f4d85"/>
+              <rect x="271" y="484" width="8" height="38" fill="#ffe9a3"/>
+              <path d="M275 484 c-8 -11 -18 -5 -10 0 Z M275 484 c8 -11 18 -5 10 0 Z" fill="#ffe9a3"/>
+
+              <rect x="180" y="496" width="40" height="26" rx="4" fill="#2f7d4f"/>
+              <rect x="177" y="490" width="46" height="8" rx="3" fill="#1d5b38"/>
+              <rect x="196" y="490" width="8" height="32" fill="#f4f1e8"/>
+              <path d="M200 490 c-7 -10 -16 -4 -9 0 Z M200 490 c7 -10 16 -4 9 0 Z" fill="#f4f1e8"/>
+            </g>
+
             <!-- Ramas (capas con borde ondulado) -->
             <path d="M200 58 L150 132 Q168 122 178 134 Q190 124 200 136 Q210 124 222 134 Q232 122 250 132 Z" fill="url(#gFrond)"/>
             <path d="M200 104 L128 208 Q148 194 162 210 Q178 196 194 214 Q210 196 226 210 Q240 194 254 208 Q262 200 272 208 Z" fill="url(#gFrond)"/>
@@ -166,7 +184,7 @@
     <!-- MURO DE DESEOS -->
     <section class="wall" id="muro">
       <h2 class="wall-title">📜 Muro de deseos</h2>
-      <p class="wall-sub">Todos los mensajes colgados en el árbol, del más reciente al primero.</p>
+      <p class="wall-sub">Todos los mensajes colgados en el árbol, del más reciente al primero. Los que dejan las inteligencias artificiales llevan su placa 🤖</p>
       <div class="wall-grid" id="wall-grid"></div>
       <p class="wall-empty hidden" id="wall-empty">Todavía no hay deseos… ¡sé el primero en colgar uno! 🌟</p>
     </section>
@@ -184,8 +202,10 @@
       <button class="tag-close" data-close aria-label="Cerrar">✕</button>
       <div class="tag-hole"></div>
       <div class="tag-orn" id="tag-orn"></div>
+      <span class="ai-chip hidden" id="tag-ai">🤖 Mensaje de una IA</span>
       <p class="tag-msg" id="tag-msg"></p>
       <p class="tag-author" id="tag-author"></p>
+      <p class="tag-date" id="tag-date"></p>
     </div>
   </div>
 

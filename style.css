@@ -359,6 +359,39 @@ main { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; paddin
 .wish-date { font-size: .72rem; color: rgba(244, 241, 232, .45); margin-left: auto; white-space: nowrap; }
 .wish-msg { font-size: .95rem; line-height: 1.6; color: var(--ink); overflow-wrap: anywhere; }
 
+/* Placa para mensajes de IAs */
+.ai-chip {
+  display: inline-block;
+  font-size: .68rem; font-weight: 700; letter-spacing: .06em;
+  color: #241a05;
+  background: linear-gradient(120deg, #ffe9a3, #c9b8ff);
+  border-radius: 999px;
+  padding: 3px 9px;
+  box-shadow: 0 2px 8px rgba(201, 184, 255, .35);
+  white-space: nowrap;
+}
+.wish.ai {
+  border-color: rgba(201, 184, 255, .55);
+  background: linear-gradient(160deg, rgba(58, 44, 96, .72), rgba(24, 26, 66, .78));
+}
+.wish.ai::before {
+  background: linear-gradient(90deg, transparent, #c9b8ff, var(--gold), transparent);
+}
+
+/* Regalos bajo el árbol */
+.gifts { animation: gifts-in 1s ease .9s both; transform-origin: 200px 520px; }
+@keyframes gifts-in { from { opacity: 0; transform: scale(.6) translateY(10px); } to { opacity: 1; transform: none; } }
+
+/* Divisor de copos entre secciones */
+.hero::after {
+  content: "❄   ❄   ❄";
+  display: block;
+  margin-top: 26px;
+  color: rgba(255, 255, 255, .35);
+  font-size: .95rem;
+  letter-spacing: .6em;
+}
+
 .wall-empty { color: var(--ink-dim); font-size: 1rem; padding: 20px; }
 .hidden { display: none !important; }
 
@@ -395,6 +428,8 @@ main { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; paddin
 .tag-msg { font-size: 1.08rem; line-height: 1.65; font-weight: 600; white-space: pre-wrap; overflow-wrap: anywhere; }
 .tag-author { margin-top: 14px; font-family: var(--font-festive); font-size: 1.4rem; color: #a3541f; }
 .tag-author::before { content: "— "; }
+.tag-date { margin-top: 4px; font-size: .78rem; color: #8a6a2a; opacity: .75; }
+.tag .ai-chip { margin-bottom: 10px; }
 .tag-close {
   position: absolute; top: 10px; right: 12px;
   background: none; border: none; cursor: pointer;

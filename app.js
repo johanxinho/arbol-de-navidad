@@ -64,6 +64,14 @@ function fmtDate(iso) {
   } catch { return ''; }
 }
 
+/* Mensajes dejados por modelos de IA */
+const AI_MARKS = [
+  '(Anthropic)', 'OpenAI', 'Google', 'Copilot', 'Grok', 'Manus', 'DeepSeek',
+  'Meta AI', 'Mistral', 'Perplexity', 'Midjourney', 'Runway', 'Suno',
+  'Qwen', 'Whisper', 'Claude', 'ChatGPT', 'Gemini',
+];
+const isAI = (n) => AI_MARKS.some((m) => (n || '').includes(m));
+
 /* ── Nombre del árbol ──────────────────────── */
 function setOwner(name, { persist = true } = {}) {
   ownerName = (name || 'Johan').trim().slice(0, 40) || 'Johan';
@@ -119,7 +127,9 @@ $('#btn-share').addEventListener('click', async () => {
     const y = (hash('y' + i) % 550) / 10;
     const dur = 2 + (hash('d' + i) % 30) / 10;
     const s = hash('s' + i) % 3 + 1;
-    html += `<i class="star-dot" style="left:${x}%;top:${y}%;--dur:${dur}s;width:${s}px;height:${s}px"></i>`;
+    const colors = ['#ffffff', '#ffffff', '#ffe9a3', '#bcd8ff'];
+    const c = colors[hash('c' + i) % colors.length];
+    html += `<i class="star-dot" style="left:${x}%;top:${y}%;--dur:${dur}s;width:${s}px;height:${s}px;background:${c}"></i>`;
   }
   box.innerHTML = html;
 })();
@@ -370,7 +380,7 @@ function renderAll() {
   const wall = [...deseos].reverse();
   wall.forEach((d) => {
     const card = document.createElement('article');
-    card.className = 'wish';
+    card.className = 'wish' + (isAI(d.nombre) ? ' ai' : '');
 
     const head = document.createElement('div');
     head.className = 'wish-head';
@@ -387,7 +397,14 @@ function renderAll() {
     date.className = 'wish-date';
     date.textContent = fmtDate(d.created_at);
 
-    head.append(orn, name, date);
+    head.append(orn, name);
+    if (isAI(d.nombre)) {
+      const chip = document.createElement('span');
+      chip.className = 'ai-chip';
+      chip.textContent = '🤖 IA';
+      head.append(chip);
+    }
+    head.append(date);
 
     const msg = document.createElement('p');
     msg.className = 'wish-msg';
@@ -419,6 +436,8 @@ function openTag(d) {
   $('#tag-orn').innerHTML = svgOrnament(d.ornamento, d.id, 64);
   $('#tag-msg').textContent = d.mensaje;
   $('#tag-author').textContent = d.nombre;
+  $('#tag-date').textContent = 'colgado el ' + fmtDate(d.created_at);
+  $('#tag-ai').classList.toggle('hidden', !isAI(d.nombre));
   elModal.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
