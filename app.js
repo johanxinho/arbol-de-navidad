@@ -833,7 +833,27 @@ $('#btn-share').addEventListener('click', async () => {
 /* ── Inicio ────────────────────────────────── */
 $('#foot-year').textContent = new Date().getFullYear();
 
+/* ── Autodestrucción: 25 dic 2026, 12:05 p.m. (Bogotá) ── */
+const DESTRUCCION = new Date('2026-12-25T12:05:00-05:00');
+function haLlegadoElFinal() { return Date.now() >= DESTRUCCION.getTime(); }
+
+function showDestruccion() {
+  try {
+    ['mi_arbol', 'mi_arbol_nombre', 'mi_nombre', 'mis_regalos'].forEach((k) => localStorage.removeItem(k));
+  } catch { /* nada que borrar */ }
+  document.title = 'El árbol se ha despedido 🎄';
+  document.body.innerHTML = `
+    <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:radial-gradient(1200px 600px at 50% -10%,#1b2a55,#0b1126);color:#f4ecd8;font-family:Georgia,'Times New Roman',serif">
+      <div style="font-size:64px;line-height:1">🎄✨</div>
+      <h1 style="color:#f4c95d;font-size:2rem;margin:18px 0 10px">El árbol de Navidad se ha despedido</h1>
+      <p style="max-width:520px;line-height:1.6;opacity:.85">Como toda la Navidad, este árbol existió solo por un tiempo.<br/>Sus regalos y sus mensajes ya volvieron estrellas.</p>
+      <p style="margin-top:18px;color:#f4c95d;font-weight:bold">Gracias por cada regalo. 🎁❤️</p>
+      <p style="margin-top:26px;font-size:.8rem;opacity:.5">25 de diciembre de 2026 · 12:05 p.m.</p>
+    </div>`;
+}
+
 (function init() {
+  if (haLlegadoElFinal()) { showDestruccion(); return; }
   const param = new URLSearchParams(location.search).get('arbol');
   if (param) {
     resolveDisplayName(param).then((nombre) => setOwner(nombre, { persist: false }));
@@ -846,4 +866,5 @@ $('#foot-year').textContent = new Date().getFullYear();
 
   refreshAll();
   setInterval(refreshAll, 30000); // nuevos regalos aparecen solos
+  setInterval(() => { if (haLlegadoElFinal()) showDestruccion(); }, 30000);
 })();

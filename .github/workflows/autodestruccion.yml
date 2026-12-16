@@ -1,0 +1,74 @@
+name: Autodestrucción — 25 de diciembre 12:05 p.m.
+
+on:
+  schedule:
+    # 17:05 UTC del 25 de diciembre = 12:05 p.m. hora de Colombia
+    - cron: '5 17 25 12 *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  despedida:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Comprobar la fecha (guardia)
+        id: guardia
+        run: |
+          HOY=$(date -u +%m%d%H%M)
+          LIMITE="12251705"
+          if [ "$HOY" -ge "$LIMITE" ] && [ "$HOY" -lt "12262359" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "Aún no es momento de la despedida (UTC: $HOY)"
+          fi
+
+      - name: Checkout
+        if: steps.guardia.outputs.ok == 'true'
+        uses: actions/checkout@v4
+
+      - name: Reemplazar el sitio por la despedida y borrar el resto
+        if: steps.guardia.outputs.ok == 'true'
+        run: |
+          cat > index.html <<'DESPEGUIUDA'
+          <!DOCTYPE html>
+          <html lang="es">
+          <head>
+            <meta charset="UTF-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+            <meta name="robots" content="noindex, nofollow" />
+            <title>El árbol se ha despedido 🎄</title>
+            <style>
+              html, body { margin: 0; min-height: 100vh; }
+              .despedida {
+                min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+                justify-content: center; text-align: center; padding: 24px;
+                background: radial-gradient(1200px 600px at 50% -10%, #1b2a55, #0b1126);
+                color: #f4ecd8; font-family: Georgia, 'Times New Roman', serif;
+              }
+              .emoji { font-size: 64px; line-height: 1; }
+              h1 { color: #f4c95d; font-size: 2rem; margin: 18px 0 10px; }
+              p { max-width: 520px; line-height: 1.6; opacity: .85; }
+              .gracias { margin-top: 18px; color: #f4c95d; font-weight: bold; }
+              .fecha { margin-top: 26px; font-size: .8rem; opacity: .5; }
+            </style>
+          </head>
+          <body>
+            <div class="despedida">
+              <div class="emoji">🎄✨</div>
+              <h1>El árbol de Navidad se ha despedido</h1>
+              <p>Como toda la Navidad, este árbol existió solo por un tiempo.<br/>Sus regalos y sus mensajes ya volvieron estrellas.</p>
+              <p class="gracias">Gracias por cada regalo. 🎁❤️</p>
+              <p class="fecha">25 de diciembre de 2026 · 12:05 p.m.</p>
+            </div>
+          </body>
+          </html>
+          DESPEGUIUDA
+          rm -f admin.html app.js style.css og-image.png gen_og.py seed_ia.json
+          git config user.name "johanxinho"
+          git config user.email "johanxinho@users.noreply.github.com"
+          git add -A
+          git commit -m "🧨 El árbol se ha despedido — feliz Navidad" || echo "Sin cambios"
+          git push
