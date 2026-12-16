@@ -74,10 +74,15 @@ const isAI = (n) => AI_MARKS.some((m) => (n || '').includes(m));
 
 /* ── Nombre del árbol ──────────────────────── */
 function setOwner(name, { persist = true } = {}) {
-  ownerName = (name || 'Johan').trim().slice(0, 40) || 'Johan';
+  const n = (name || '').trim().slice(0, 40);
+  ownerName = (!n || n.toLowerCase() === 'navidad') ? 'Navidad' : n;
+  const generic = ownerName === 'Navidad';
   elOwner.textContent = ownerName;
-  elForName.textContent = 'para ' + ownerName;
-  document.title = 'Árbol de Navidad de ' + ownerName;
+  elForName.textContent = generic ? '' : 'para ' + ownerName;
+  elForName.classList.toggle('hidden', generic);
+  document.title = generic
+    ? 'Árbol de Navidad — deja tu mensaje lindo este 25 de diciembre'
+    : 'Árbol de Navidad de ' + ownerName;
   if (persist) localStorage.setItem('arbol_owner', ownerName);
   const url = new URL(location.href);
   if (ownerName.toLowerCase() === 'johan') url.searchParams.delete('arbol');
@@ -121,11 +126,13 @@ $('#btn-share').addEventListener('click', async () => {
 /* ── Compartir en redes sociales ───────────── */
 function shareUrl() {
   const base = location.origin + location.pathname;
-  return ownerName.toLowerCase() === 'johan' ? base : base + '?arbol=' + encodeURIComponent(ownerName);
+  return ownerName === 'Navidad' ? base : base + '?arbol=' + encodeURIComponent(ownerName);
 }
 
 function shareText() {
-  return '🎄 Decora el árbol de ' + ownerName + ' y deja tu mensaje lindo para este 25 de diciembre ✨';
+  return ownerName === 'Navidad'
+    ? '🎄 Decora este árbol de Navidad y deja tu mensaje lindo para este 25 de diciembre ✨'
+    : '🎄 Decora el árbol de ' + ownerName + ' y deja tu mensaje lindo para este 25 de diciembre ✨';
 }
 
 function updateShareLinks() {
@@ -619,7 +626,11 @@ $('#foot-year').textContent = new Date().getFullYear();
 (function init() {
   const param = new URLSearchParams(location.search).get('arbol');
   if (param) setOwner(param, { persist: true });
-  else setOwner(localStorage.getItem('arbol_owner') || 'Johan', { persist: false });
+  else {
+    const saved = localStorage.getItem('arbol_owner');
+    // Los árboles ya no pertenecen a nadie por defecto: cualquiera puede nombrar el suyo
+    setOwner(saved && saved !== 'Johan' ? saved : 'Navidad', { persist: false });
+  }
 
   refresh({ silent: true });
   setInterval(refresh, 30000); // nuevos deseos aparecen solos

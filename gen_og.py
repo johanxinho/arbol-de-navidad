@@ -188,7 +188,7 @@ def center_text(y, text, font, fill, anchor_x=None, letter_sp=0):
 center_text(120, 'UN REGALO HECHO DE DESEOS · 25 DE DICIEMBRE', f_pre, (255, 233, 163), letter_sp=3)
 
 # Título con sombra suave
-title1, title2 = 'El árbol', 'de Johan'
+title1, title2 = 'El árbol', 'de Navidad'
 d.text((tx + 444 + 6, 224 + 8), title1, font=f_title, fill=(60, 45, 10), anchor='ma')
 d.text((tx + 444, 224), title1, font=f_title, fill=(255, 217, 138), anchor='ma')
 d.text((tx + 444 + 6, 434 + 8), title2, font=f_title, fill=(60, 45, 10), anchor='ma')
