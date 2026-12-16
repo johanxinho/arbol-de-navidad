@@ -50,6 +50,12 @@ let ownerName = '';            // nombre visible ('' = árbol genérico "Navidad
 let slug = 'navidad';          // identificador del árbol en la nube
 let regalos = [];              // metadatos: {id, nombre, ornamento, created_at}
 let mensajesAbiertos = new Map(); // id → mensaje (solo el 25 de diciembre)
+let mensajesAutor = new Map(); // id → nombre del remitente (solo el 25 de diciembre)
+const misRegalos = new Set(JSON.parse(localStorage.getItem('mis_regalos') || '[]'));
+function marcarRegaloMio(id) {
+  misRegalos.add(id);
+  localStorage.setItem('mis_regalos', JSON.stringify([...misRegalos]));
+}
 let decorType = null;
 let decoraciones = [];
 let lastSigRegalos = '';
@@ -296,7 +302,11 @@ $('#btn-copy-create').addEventListener('click', async () => {
 /* ── SVG: regalos (mensajes) y adornos ─────── */
 function svgGift(wrapKey, seedStr, sender, size) {
   const p = WRAPS[wrapKey] || WRAPS.rojo;
-  const initial = (sender || '?').trim().charAt(0).toUpperCase();
+  const tag = (sender || '').trim();
+  const tagSvg = tag
+    ? `<circle cx="22" cy="37" r="7.5" fill="#fdf6e3" stroke="${p.dark}" stroke-width="1"/>
+       <text x="22" y="40.5" text-anchor="middle" font-size="9" font-weight="bold" fill="${p.dark}" font-family="sans-serif">${tag.charAt(0).toUpperCase()}</text>`
+    : `<path d="M22 41.5 c-4.6 -4.2 -7.6 -6.8 -7.6 -9.9 a4.1 4.1 0 0 1 7.6 -2.1 a4.1 4.1 0 0 1 7.6 2.1 c0 3.1 -3 5.7 -7.6 9.9 Z" fill="#e25555" opacity=".85"/>`;
   return `<svg viewBox="0 0 44 56" width="${size || 44}" height="${size ? size * (56 / 44) : 56}" aria-hidden="true">
     <line class="thread" x1="22" y1="0" x2="22" y2="9" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
     <rect x="7" y="26" width="30" height="22" rx="3" fill="${p.main}" stroke="${p.dark}" stroke-width="1.4"/>
@@ -304,8 +314,7 @@ function svgGift(wrapKey, seedStr, sender, size) {
     <rect x="19.5" y="18" width="5" height="30" fill="#f4c95d"/>
     <path d="M22 18 c-6 -9 -14 -4 -8 0 Z M22 18 c6 -9 14 -4 8 0 Z" fill="#f4c95d" stroke="#b3771f" stroke-width=".8"/>
     <ellipse cx="14" cy="24" rx="4" ry="2" fill="#ffffff" opacity=".35"/>
-    <circle cx="22" cy="37" r="7.5" fill="#fdf6e3" stroke="${p.dark}" stroke-width="1"/>
-    <text x="22" y="40.5" text-anchor="middle" font-size="9" font-weight="bold" fill="${p.dark}" font-family="sans-serif">${initial}</text>
+    ${tagSvg}
   </svg>`;
 }
 
@@ -467,17 +476,20 @@ $('#decor-picker').addEventListener('click', (e) => {
 
 /* ── Datos: regalos y mensajes ─────────────── */
 async function fetchRegalos() {
-  const res = await fetch(REST + '/regalos_meta?arbol=eq.' + encodeURIComponent(slug) + '&select=*&order=created_at.asc&limit=200', { headers: HEADERS });
+  const res = await fetch(REST + '/regalos_meta?arbol=eq.' + encodeURIComponent(slug) + '&select=id,ornamento,created_at&order=created_at.asc&limit=200', { headers: HEADERS });
   if (!res.ok) throw new Error('No se pudo leer el árbol (' + res.status + ')');
   return res.json();
 }
 
 async function fetchMensajes() {
   // El servidor solo responde con contenido el 25 de diciembre (RLS)
-  const res = await fetch(REST + '/arbol_deseos?arbol=eq.' + encodeURIComponent(slug) + '&select=id,mensaje&limit=200', { headers: HEADERS });
-  if (!res.ok) return new Map();
+  const res = await fetch(REST + '/arbol_deseos?arbol=eq.' + encodeURIComponent(slug) + '&select=id,mensaje,nombre&limit=200', { headers: HEADERS });
+  if (!res.ok) return { mensajes: new Map(), autores: new Map() };
   const rows = await res.json();
-  return new Map(rows.map((r) => [r.id, r.mensaje]));
+  return {
+    mensajes: new Map(rows.map((r) => [r.id, r.mensaje])),
+    autores: new Map(rows.map((r) => [r.id, r.nombre])),
+  };
 }
 
 async function fetchDecoraciones() {
@@ -497,7 +509,11 @@ async function refreshAll() {
       lastSigRegalos = sig;
       regalos = reg;
     }
-    if (isNavidad()) mensajesAbiertos = await fetchMensajes();
+    if (isNavidad()) {
+      const abiertos = await fetchMensajes();
+      mensajesAbiertos = abiertos.mensajes;
+      mensajesAutor = abiertos.autores;
+    }
     renderAll();
   } catch (err) {
     /* silencioso: se reintenta en el próximo ciclo */
@@ -520,20 +536,21 @@ function renderAll() {
   }
   elWallSub.textContent = unlocked
     ? 'Todos los regalos abiertos esta Navidad, del más reciente al primero.'
-    : 'Cada tarjeta es un regalo envuelto: verás quién lo trajo, pero el mensaje se abre el 25 de diciembre. 🤫';
+      : 'Cada tarjeta es un regalo envuelto por alguien especial: quién lo trajo se descubre el 25 de diciembre. 🤫';
 
   // Regalos colgados en el árbol (máx. 48, los más recientes)
   elOrnaments.querySelectorAll('.orn.wish').forEach((nd) => nd.remove());
   const onTree = regalos.slice(-48);
   onTree.forEach((r, i) => {
     const slot = SLOTS[i % SLOTS.length];
+    const mio = misRegalos.has(r.id);
     const node = document.createElement('button');
     node.className = 'orn wish';
     node.style.left = slot.x + '%';
     node.style.top = slot.y + '%';
     node.style.setProperty('--creak-delay', (i % 9) * 0.5 + 's');
-    node.innerHTML = svgGift(r.ornamento, r.id, r.nombre, 40);
-    node.setAttribute('aria-label', 'Regalo de ' + r.nombre);
+    node.innerHTML = svgGift(r.ornamento, r.id, mio ? ownerName : '', 40);
+    node.setAttribute('aria-label', mio ? 'Tu regalo' : 'Un regalo escondido en el árbol');
     node.addEventListener('click', () => openGift(r));
     elOrnaments.appendChild(node);
   });
@@ -550,11 +567,13 @@ function renderAll() {
 
     const orn = document.createElement('span');
     orn.className = 'wish-orn';
-    orn.innerHTML = svgGift(r.ornamento, r.id, r.nombre, 26);
+    orn.innerHTML = svgGift(r.ornamento, r.id, misRegalos.has(r.id) ? ownerName : '', 26);
 
     const name = document.createElement('span');
     name.className = 'wish-name';
-    name.textContent = r.nombre;
+    name.textContent = unlocked
+      ? (mensajesAutor.get(r.id) || (misRegalos.has(r.id) ? 'Tu regalo 💛' : 'Alguien que te quiere'))
+      : (misRegalos.has(r.id) ? 'Tu regalo 💛' : '¿Quién será? 🤫');
 
     const date = document.createElement('span');
     date.className = 'wish-date';
@@ -581,18 +600,19 @@ function renderAll() {
 function openGift(r) {
   const unlocked = isNavidad();
   const mensaje = mensajesAbiertos.get(r.id);
+  const mio = misRegalos.has(r.id);
 
-  $('#tag-orn').innerHTML = svgGift(r.ornamento, r.id, r.nombre, 64);
+  $('#tag-orn').innerHTML = svgGift(r.ornamento, r.id, mio ? ownerName : '', 64);
   $('#tag-ai').classList.add('hidden');
 
   if (unlocked && mensaje !== undefined) {
     $('#tag-msg').textContent = mensaje;
-    $('#tag-author').textContent = r.nombre;
+    $('#tag-author').textContent = mensajesAutor.get(r.id) || (mio ? ownerName : 'Alguien que te quiere 💛');
     $('#tag-date').textContent = 'abierto el ' + fmtDate(r.created_at);
     $('#tag-lock').classList.add('hidden');
   } else {
     $('#tag-msg').textContent = 'Este regalo todavía está envuelto. Vuelve el 25 de diciembre para abrirlo. 🎄';
-    $('#tag-author').textContent = r.nombre;
+    $('#tag-author').textContent = mio ? 'Tu regalo 💛' : '¿Quién será? 🤫';
     $('#tag-date').textContent = 'colgado el ' + fmtDate(r.created_at);
     $('#tag-lock').classList.remove('hidden');
   }
@@ -683,6 +703,7 @@ elForm.addEventListener('submit', async (e) => {
       }
     } catch { /* se usa el respaldo temporal */ }
 
+    marcarRegaloMio(giftId);
     regalos.push({ id: giftId, arbol: slug, nombre, ornamento: wishWrap, created_at: giftDate });
     lastSigRegalos = regalos.map((r) => r.id).join(',');
     renderAll();
@@ -696,7 +717,7 @@ elForm.addEventListener('submit', async (e) => {
     $('#tag-msg').textContent = isNavidad()
       ? mensaje
       : 'Tu regalo quedó guardado bajo el árbol. Se abrirá el 25 de diciembre. 🎄';
-    $('#tag-author').textContent = nombre;
+    $('#tag-author').textContent = 'Tu regalo 💛';
     $('#tag-date').textContent = 'empaquetado el ' + fmtDate(giftDate);
     $('#tag-lock').classList.toggle('hidden', isNavidad());
     $('#tag-ai').classList.add('hidden');
