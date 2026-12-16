@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=8" />
+  <link rel="stylesheet" href="style.css?v=9" />
 </head>
 <body>
 
@@ -59,7 +59,7 @@
         <button class="edit-name" id="btn-edit-name" title="Cambiar el nombre del árbol" aria-label="Cambiar el nombre del árbol">✏️</button>
       </h1>
 
-      <p class="subtitle">Colgaron <strong id="count-deseos">…</strong> deseos en sus ramas.<br/>Toca una luz del árbol para leer cada mensaje. 🕯️</p>
+      <p class="subtitle" id="subtitle">…</p>
 
       <!-- Escena del árbol -->
       <div class="scene">
@@ -154,14 +154,13 @@
           <button class="decor-btn" data-t="luz" title="Lucecitas parpadeantes"><span class="mini mini-luz"></span>Luces</button>
         </div>
         <div class="decor-hint" id="decor-hint">Elige un adorno y toca el árbol para colgarlo</div>
-        <button class="link-danger" id="btn-clear-decor">Quitar mi decoración</button>
       </div>
     </section>
 
     <!-- FORMULARIO: dejar mensaje -->
     <section class="card form-card" id="deseo">
-      <h2 class="card-title">🎁 Deja tu mensaje lindo <span class="for-name hidden" id="for-name"></span></h2>
-      <p class="card-sub">Se colgará como adorno en el árbol para siempre. ✨</p>
+      <h2 class="card-title">🎁 Empaqueta tu mensaje como regalo <span class="for-name hidden" id="for-name"></span></h2>
+      <p class="card-sub">Quedará guardado bajo el árbol y se abrirá el 25 de diciembre. 🤫</p>
 
       <form id="form-deseo" novalidate>
         <label class="field">
@@ -175,18 +174,19 @@
         </label>
 
         <div class="field">
-          <span>Elige el adorno con el que se colgará</span>
+          <span>Elige el papel del regalo</span>
           <div class="orn-picker" id="orn-picker">
-            <button type="button" class="orn-opt" data-t="bola" aria-label="Bola"><span class="mini mini-bola"></span></button>
-            <button type="button" class="orn-opt" data-t="estrella" aria-label="Estrella"><span class="mini mini-estrella"></span></button>
-            <button type="button" class="orn-opt" data-t="campana" aria-label="Campana"><span class="mini mini-campana">🔔</span></button>
-            <button type="button" class="orn-opt" data-t="regalo" aria-label="Regalo"><span class="mini mini-regalo">🎁</span></button>
-            <button type="button" class="orn-opt" data-t="luz" aria-label="Luz"><span class="mini mini-luz"></span></button>
+            <button type="button" class="orn-opt" data-t="rojo" aria-label="Papel rojo"><span class="mini-wrap" style="background:#ff6b7d"></span></button>
+            <button type="button" class="orn-opt" data-t="dorado" aria-label="Papel dorado"><span class="mini-wrap" style="background:#ffd24a"></span></button>
+            <button type="button" class="orn-opt" data-t="verde" aria-label="Papel verde"><span class="mini-wrap" style="background:#8ff0b5"></span></button>
+            <button type="button" class="orn-opt" data-t="azul" aria-label="Papel azul"><span class="mini-wrap" style="background:#7ec8ff"></span></button>
+            <button type="button" class="orn-opt" data-t="morado" aria-label="Papel morado"><span class="mini-wrap" style="background:#a68cff"></span></button>
+            <button type="button" class="orn-opt" data-t="plateado" aria-label="Papel plateado"><span class="mini-wrap" style="background:#dfe7f2"></span></button>
           </div>
         </div>
 
         <button type="submit" class="btn-primary" id="btn-send">
-          <span class="btn-label">Colgar mi deseo en el árbol 🌟</span>
+          <span class="btn-label">Dejar mi regalo bajo el árbol 🎁</span>
         </button>
         <p class="form-msg" id="form-msg" role="status"></p>
       </form>
@@ -194,10 +194,29 @@
 
     <!-- MURO DE DESEOS -->
     <section class="wall" id="muro">
-      <h2 class="wall-title">📜 Muro de deseos</h2>
+      <h2 class="wall-title">📜 Los regalos del árbol</h2>
       <p class="wall-sub">Todos los mensajes colgados en el árbol, del más reciente al primero.</p>
       <div class="wall-grid" id="wall-grid"></div>
       <p class="wall-empty hidden" id="wall-empty">Todavía no hay deseos… ¡sé el primero en colgar uno! 🌟</p>
+    </section>
+
+    <!-- CREA TU ÁRBOL -->
+    <section class="card create-card" id="crear">
+      <h2 class="card-title">🌟 Crea tu propio árbol</h2>
+      <p class="card-sub">Ponle tu nombre, decóralo y comparte tu enlace. Cada mensaje que te dejen quedará guardado en tu propio árbol como un regalo que se abre el 25 de diciembre.</p>
+      <div class="create-row">
+        <input type="text" id="c-nombre" maxlength="40" placeholder="Tu nombre (ej. Johan)" />
+        <button class="btn-primary btn-create" id="btn-create">Crear mi árbol 🌟</button>
+      </div>
+      <p class="form-msg" id="create-msg" role="status"></p>
+      <div class="create-result hidden" id="create-result">
+        <p class="create-ready">¡Tu árbol está plantado! Este es tu enlace: 🎄</p>
+        <div class="create-link-row">
+          <input readonly id="create-link" onclick="this.select()" />
+          <button class="chip" id="btn-copy-create">🔗 Copiar</button>
+        </div>
+        <a class="share-btn wa" id="sh-wa-create" target="_blank" rel="noopener">💬 Invitar por WhatsApp</a>
+      </div>
     </section>
 
     <!-- COMPARTIR -->
@@ -235,11 +254,12 @@
       <p class="tag-msg" id="tag-msg"></p>
       <p class="tag-author" id="tag-author"></p>
       <p class="tag-date" id="tag-date"></p>
+      <p class="tag-lock hidden" id="tag-lock">🔒 Se abre el 25 de diciembre</p>
     </div>
   </div>
 
   <div class="toast" id="toast"></div>
 
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=9"></script>
 </body>
 </html>

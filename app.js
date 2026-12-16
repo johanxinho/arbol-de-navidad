@@ -1,6 +1,8 @@
 /* ══════════════════════════════════════════════
    Árbol de Navidad — app.js
-   Deseos guardados en Supabase · decoración local
+   · Un árbol por persona (su propia base en la nube)
+   · Los mensajes llegan como REGALOS envueltos
+   · Solo se abren el 25 de diciembre (bloqueo en el servidor)
    ══════════════════════════════════════════════ */
 
 'use strict';
@@ -8,8 +10,7 @@
 /* ── Configuración ─────────────────────────── */
 const SUPABASE_URL = 'https://oavqxmsyhmtnnwkyiycr.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_7HPsB-pyGivmU77P1cgk5A_XL7U6tEM';
-const TABLE = 'arbol_deseos';
-const REST = SUPABASE_URL + '/rest/v1/' + TABLE;
+const REST = SUPABASE_URL + '/rest/v1';
 
 const HEADERS = {
   apikey: SUPABASE_KEY,
@@ -17,29 +18,41 @@ const HEADERS = {
   'Content-Type': 'application/json',
 };
 
+const WRAPS = {
+  rojo:     { main: '#ff6b7d', dark: '#c22437' },
+  dorado:   { main: '#ffd24a', dark: '#c98f2b' },
+  verde:    { main: '#8ff0b5', dark: '#2e8b57' },
+  azul:     { main: '#7ec8ff', dark: '#2f6fb3' },
+  morado:   { main: '#a68cff', dark: '#5e48b3' },
+  plateado: { main: '#dfe7f2', dark: '#8fa0b8' },
+};
+const WRAP_KEYS = Object.keys(WRAPS);
+
 /* ── Referencias DOM ───────────────────────── */
 const $ = (sel) => document.querySelector(sel);
 
 const elOwner = $('#owner-name');
 const elForName = $('#for-name');
+const elSubtitle = $('#subtitle');
 const elCount = $('#count-deseos');
 const elOrnaments = $('#ornaments');
 const elTreeWrap = $('#tree-wrap');
 const elWallGrid = $('#wall-grid');
 const elWallEmpty = $('#wall-empty');
-const elForm = $('#form-deseo');
-const elFormMsg = $('#form-msg');
+const elWallSub = $('#wall-sub');
 const elModal = $('#modal');
 const elToast = $('#toast');
-const elSnow = $('#snow');
 
 /* ── Estado ────────────────────────────────── */
-let ownerName = 'Johan';
-let deseos = [];
-let lastSignature = '';
-let decorType = null;          // adorno elegido para decorar localmente
-let wishType = 'bola';         // adorno elegido en el formulario
-let lastPositions = new Map(); // id deseo → slot
+let ownerName = '';            // nombre visible ('' = árbol genérico "Navidad")
+let slug = 'navidad';          // identificador del árbol en la nube
+let regalos = [];              // metadatos: {id, nombre, ornamento, created_at}
+let mensajesAbiertos = new Map(); // id → mensaje (solo el 25 de diciembre)
+let decorType = null;
+let decoraciones = [];
+let lastSigRegalos = '';
+let lastSigDecor = '';
+let wishWrap = 'rojo';
 
 /* ── Utilidades ────────────────────────────── */
 function hash(str) {
@@ -55,7 +68,7 @@ function toast(msg) {
   elToast.textContent = msg;
   elToast.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => elToast.classList.remove('show'), 2600);
+  toast._t = setTimeout(() => elToast.classList.remove('show'), 3200);
 }
 
 function fmtDate(iso) {
@@ -64,32 +77,70 @@ function fmtDate(iso) {
   } catch { return ''; }
 }
 
-/* Mensajes dejados por modelos de IA */
-const AI_MARKS = [
-  '(Anthropic)', 'OpenAI', 'Google', 'Copilot', 'Grok', 'Manus', 'DeepSeek',
-  'Meta AI', 'Mistral', 'Perplexity', 'Midjourney', 'Runway', 'Suno',
-  'Qwen', 'Whisper', 'Claude', 'ChatGPT', 'Gemini',
-];
-const isAI = (n) => AI_MARKS.some((m) => (n || '').includes(m));
+function slugify(name) {
+  let s = name.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 28);
+  return s || 'mi-arbol';
+}
 
-/* ── Nombre del árbol ──────────────────────── */
-function setOwner(name, { persist = true } = {}) {
+function prettySlug(slugStr) {
+  const t = slugStr.replace(/-/g, ' ').trim();
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Navidad';
+}
+
+function isNavidad() {
+  const now = new Date();
+  return now.getMonth() === 11 && now.getDate() === 25;
+}
+
+/* ── Nombre del árbol / árbol propio ───────── */
+function setOwner(name, { persist = false } = {}) {
   const n = (name || '').trim().slice(0, 40);
-  ownerName = (!n || n.toLowerCase() === 'navidad') ? 'Navidad' : n;
-  const generic = ownerName === 'Navidad';
-  elOwner.textContent = ownerName;
-  elForName.textContent = generic ? '' : 'para ' + ownerName;
-  elForName.classList.toggle('hidden', generic);
-  document.title = generic
-    ? 'Árbol de Navidad — deja tu mensaje lindo este 25 de diciembre'
-    : 'Árbol de Navidad de ' + ownerName;
-  if (persist) localStorage.setItem('arbol_owner', ownerName);
+  ownerName = n;
+  slug = n ? slugify(n) : 'navidad';
+
+  const label = n || 'Navidad';
+  elOwner.textContent = label;
+  elForName.textContent = n ? 'para ' + n : '';
+  elForName.classList.toggle('hidden', !n);
+  document.title = n
+    ? 'Árbol de Navidad de ' + n
+    : 'Árbol de Navidad — deja tu mensaje lindo este 25 de diciembre';
+
+  if (persist) {
+    localStorage.setItem('mi_arbol', slug);
+    localStorage.setItem('mi_arbol_nombre', n);
+  }
+
   const url = new URL(location.href);
-  if (generic) url.searchParams.delete('arbol');
-  else url.searchParams.set('arbol', ownerName);
+  url.search = n ? '?arbol=' + encodeURIComponent(slug) : '';
   history.replaceState(null, '', url);
-  if (typeof updateShareLinks === 'function') updateShareLinks();
-  loadDecorations();
+
+  lastSigRegalos = '';
+  lastSigDecor = '';
+  ensureTree().then(() => refreshAll());
+  updateShareLinks();
+}
+
+async function ensureTree() {
+  try {
+    const res = await fetch(REST + '/arboles?slug=eq.' + encodeURIComponent(slug) + '&select=slug', { headers: HEADERS });
+    const rows = await res.json();
+    if (rows.length > 0) return;
+    await fetch(REST + '/arboles', {
+      method: 'POST', headers: HEADERS,
+      body: JSON.stringify({ slug, nombre: ownerName || 'Navidad' }),
+    });
+  } catch { /* sin conexión: se reintentará al refrescar */ }
+}
+
+async function resolveDisplayName(slugStr) {
+  try {
+    const res = await fetch(REST + '/arboles?slug=eq.' + encodeURIComponent(slugStr) + '&select=nombre', { headers: HEADERS });
+    const rows = await res.json();
+    if (rows.length > 0) return rows[0].nombre;
+  } catch { /* abajo se usa el respaldo */ }
+  return prettySlug(slugStr);
 }
 
 $('#btn-edit-name').addEventListener('click', () => {
@@ -98,13 +149,14 @@ $('#btn-edit-name').addEventListener('click', () => {
   input.value = ownerName;
   input.maxLength = 40;
   input.className = 'title-input';
+  input.placeholder = 'Tu nombre…';
   input.setAttribute('aria-label', 'Nombre del árbol');
   elOwner.replaceWith(input);
   input.focus();
   input.select();
 
   const commit = () => {
-    setOwner(input.value);
+    setOwner(input.value, { persist: true });
     input.replaceWith(elOwner);
   };
   input.addEventListener('keydown', (e) => {
@@ -114,76 +166,64 @@ $('#btn-edit-name').addEventListener('click', () => {
   input.addEventListener('blur', commit);
 });
 
-$('#btn-share').addEventListener('click', async () => {
+/* ── Creador de árboles ────────────────────── */
+$('#btn-create').addEventListener('click', async () => {
+  const name = $('#c-nombre').value.trim();
+  const msg = $('#create-msg');
+  if (!name) { msg.textContent = 'Escribe un nombre para tu árbol 🌱'; msg.className = 'form-msg err'; return; }
+
+  const btn = $('#btn-create');
+  btn.disabled = true;
+  btn.textContent = 'Plantando tu árbol… 🌱';
+
   try {
-    await navigator.clipboard.writeText(location.href);
-    toast('🔗 Enlace copiado: comparte este árbol');
-  } catch {
-    toast('Enlace: ' + location.href);
-  }
-});
-
-/* ── Compartir en redes sociales ───────────── */
-function shareUrl() {
-  const base = location.origin + location.pathname;
-  return ownerName === 'Navidad' ? base : base + '?arbol=' + encodeURIComponent(ownerName);
-}
-
-function shareText() {
-  return ownerName === 'Navidad'
-    ? '🎄 Decora este árbol de Navidad y deja tu mensaje lindo para este 25 de diciembre ✨'
-    : '🎄 Decora el árbol de ' + ownerName + ' y deja tu mensaje lindo para este 25 de diciembre ✨';
-}
-
-function updateShareLinks() {
-  const url = encodeURIComponent(shareUrl());
-  const txt = encodeURIComponent(shareText());
-  $('#sh-wa').href = 'https://wa.me/?text=' + txt + '%20' + url;
-  $('#sh-fb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + url + '&quote=' + txt;
-  $('#sh-x').href = 'https://twitter.com/intent/tweet?text=' + txt + '&url=' + url;
-  $('#sh-tg').href = 'https://t.me/share/url?url=' + url + '&text=' + txt;
-  $('#sh-mail').href = 'mailto:?subject=' + encodeURIComponent('🎄 El árbol de ' + ownerName) + '&body=' + txt + '%0A' + url;
-}
-
-$('#sh-native').addEventListener('click', async () => {
-  const data = { title: '🎄 Árbol de Navidad de ' + ownerName, text: shareText(), url: shareUrl() };
-  if (navigator.share) {
-    try { await navigator.share(data); } catch { /* cancelado por el usuario */ }
-  } else {
-    try { await navigator.clipboard.writeText(data.url); toast('🔗 Enlace copiado'); }
-    catch { toast('Enlace: ' + data.url); }
-  }
-});
-
-$('#btn-copy-link').addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(shareUrl());
-    toast('🔗 Enlace copiado: comparte este árbol');
-  } catch {
-    toast('Enlace: ' + shareUrl());
-  }
-});
-
-// Instagram: no admite enlaces directos, así que se comparte la imagen del árbol
-$('#sh-ig').addEventListener('click', async () => {
-  try {
-    const resp = await fetch('og-image.png');
-    const blob = await resp.blob();
-    const file = new File([blob], 'arbol-de-navidad.png', { type: 'image/png' });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      await navigator.share({
-        files: [file],
-        title: '🎄 Árbol de Navidad',
-        text: shareText() + ' ' + shareUrl(),
-      });
-      return;
+    let candidate = slugify(name);
+    for (let i = 0; i < 8; i++) {
+      const res = await fetch(REST + '/arboles?slug=eq.' + encodeURIComponent(candidate) + '&select=slug', { headers: HEADERS });
+      const rows = await res.json();
+      if (rows.length === 0) break;
+      candidate = slugify(name) + '-' + (i + 2);
     }
-    throw new Error('share-archivos-no-disponible');
+
+    const res = await fetch(REST + '/arboles', {
+      method: 'POST', headers: { ...HEADERS, Prefer: 'return=representation' },
+      body: JSON.stringify({ slug: candidate, nombre: name }),
+    });
+    if (!res.ok) {
+      const detail = await res.json().catch(() => ({}));
+      if (res.status === 409) {
+        msg.textContent = 'Ese nombre ya tiene dueño 🌲 prueba con otro.';
+        msg.className = 'form-msg err';
+        return;
+      }
+      throw new Error(detail.message || 'No se pudo crear el árbol (' + res.status + ')');
+    }
+
+    localStorage.setItem('mi_arbol', candidate);
+    localStorage.setItem('mi_arbol_nombre', name);
+
+    const link = location.origin + location.pathname + '?arbol=' + encodeURIComponent(candidate);
+    $('#create-link').value = link;
+    $('#sh-wa-create').href = 'https://wa.me/?text=' +
+      encodeURIComponent('🎄 Decora mi árbol de Navidad y déjame un regalo con tu mensaje lindo: se abrirá el 25 de diciembre ✨ ') + encodeURIComponent(link);
+    $('#create-result').classList.remove('hidden');
+    msg.textContent = '¡Tu árbol está plantado! Compártelo para que te dejen regalos. 🎁';
+    msg.className = 'form-msg ok';
   } catch (err) {
-    if (err && err.name === 'AbortError') return; // el usuario cerró la hoja
-    // Alternativa: abrir la imagen para guardarla y subirla manualmente
-    window.open('og-image.png', '_blank');
-    toast('📸 Guarda la imagen, súbela a tu historia y deja el enlace en tu bio');
+    msg.textContent = '❌ ' + err.message;
+    msg.className = 'form-msg err';
+  } finally {
+    btn.disabled = false;
+    btn.textContent = 'Crear mi árbol 🌟';
+  }
+});
+
+$('#btn-copy-create').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('#create-link').value);
+    toast('🔗 Enlace de tu árbol copiado');
+  } catch {
+    toast('Enlace: ' + $('#create-link').value);
   }
 });
 
@@ -206,9 +246,10 @@ $('#sh-ig').addEventListener('click', async () => {
 
 /* ── Nieve (canvas) ────────────────────────── */
 (function snow() {
-  const ctx = elSnow.getContext('2d');
+  const ctx = elSnow ? elSnow.getContext('2d') : null;
+  if (!ctx) return;
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  let flakes = [];
+  const flakes = [];
   let W, H;
 
   function resize() {
@@ -250,20 +291,34 @@ $('#sh-ig').addEventListener('click', async () => {
   frame();
 })();
 
-/* ── Adornos: SVG ──────────────────────────── */
-const PALETTES = [
-  ['#ff6b7d', '#c22437', '#ff97a3'],
-  ['#7ec8ff', '#2f6fb3', '#b3ddff'],
-  ['#ffd24a', '#c98f2b', '#ffe9a3'],
-  ['#a68cff', '#5e48b3', '#c9b8ff'],
-  ['#8ff0b5', '#2e8b57', '#c8ffe0'],
-  ['#ff9d6b', '#c25b2e', '#ffc7a3'],
-];
+/* ── SVG: regalos (mensajes) y adornos ─────── */
+function svgGift(wrapKey, seedStr, sender, size) {
+  const p = WRAPS[wrapKey] || WRAPS.rojo;
+  const initial = (sender || '?').trim().charAt(0).toUpperCase();
+  return `<svg viewBox="0 0 44 56" width="${size || 44}" height="${size ? size * (56 / 44) : 56}" aria-hidden="true">
+    <line class="thread" x1="22" y1="0" x2="22" y2="9" stroke="rgba(255,255,255,.35)" stroke-width="1.5"/>
+    <rect x="7" y="26" width="30" height="22" rx="3" fill="${p.main}" stroke="${p.dark}" stroke-width="1.4"/>
+    <rect x="4" y="18" width="36" height="9" rx="2.5" fill="${p.dark}"/>
+    <rect x="19.5" y="18" width="5" height="30" fill="#f4c95d"/>
+    <path d="M22 18 c-6 -9 -14 -4 -8 0 Z M22 18 c6 -9 14 -4 8 0 Z" fill="#f4c95d" stroke="#b3771f" stroke-width=".8"/>
+    <ellipse cx="14" cy="24" rx="4" ry="2" fill="#ffffff" opacity=".35"/>
+    <circle cx="22" cy="37" r="7.5" fill="#fdf6e3" stroke="${p.dark}" stroke-width="1"/>
+    <text x="22" y="40.5" text-anchor="middle" font-size="9" font-weight="bold" fill="${p.dark}" font-family="sans-serif">${initial}</text>
+  </svg>`;
+}
 
 function svgOrnament(type, seedStr, size) {
   const h = hash(seedStr + type);
+  const PALETTES = [
+    ['#ff6b7d', '#c22437', '#ff97a3'],
+    ['#7ec8ff', '#2f6fb3', '#b3ddff'],
+    ['#ffd24a', '#c98f2b', '#ffe9a3'],
+    ['#a68cff', '#5e48b3', '#c9b8ff'],
+    ['#8ff0b5', '#2e8b57', '#c8ffe0'],
+    ['#ff9d6b', '#c25b2e', '#ffc7a3'],
+  ];
   const p = PALETTES[h % PALETTES.length];
-  const dark = p[1], main = p[0], light = p[2];
+  const dark = p[1], main = p[0];
 
   const thread = `<line class="thread" x1="22" y1="0" x2="22" y2="10" />`;
   let body = '';
@@ -279,14 +334,13 @@ function svgOrnament(type, seedStr, size) {
     body = `
       <rect x="19" y="9" width="6" height="4" rx="1.5" fill="#f4c95d"/>
       <path d="M22 12 L25.6 22 L36 22.6 L28 29 L31 39.5 L22 33.5 L13 39.5 L16 29 L8 22.6 L18.4 22 Z"
-            fill="url(#gStar)" stroke="#b3771f" stroke-width="1.4" stroke-linejoin="round"/>`;
+            fill="#ffe9a3" stroke="#b3771f" stroke-width="1.4" stroke-linejoin="round"/>`;
   } else if (type === 'campana') {
     body = `
       <line x1="22" y1="8" x2="22" y2="14" stroke="#f4c95d" stroke-width="2"/>
       <path d="M22 13 c-9 0 -11 9 -11.5 20 c-0.3 4 -2.5 6 -2.5 6 h28 c0 0 -2.2 -2 -2.5 -6 C33 22 31 13 22 13 Z"
             fill="${main}" stroke="${dark}" stroke-width="1.4"/>
-      <ellipse cx="22" cy="41" rx="4" ry="3" fill="#f4c95d" stroke="#b3771f" stroke-width="1"/>
-      <ellipse cx="17" cy="22" rx="2.4" ry="6" fill="#ffffff" opacity=".4" transform="rotate(-14 17 22)"/>`;
+      <ellipse cx="22" cy="41" rx="4" ry="3" fill="#f4c95d" stroke="#b3771f" stroke-width="1"/>`;
   } else if (type === 'regalo') {
     body = `
       <line x1="22" y1="0" x2="22" y2="16" stroke="rgba(255,255,255,.5)" stroke-width="1.4"/>
@@ -303,20 +357,10 @@ function svgOrnament(type, seedStr, size) {
       <ellipse cx="18.5" cy="25.5" rx="3" ry="4.5" fill="#ffffff" opacity=".55"/>`;
   }
 
-  return `<svg viewBox="0 0 44 56" width="${size || 44}" height="${size ? size * (56 / 44) : 56}" aria-hidden="true">
-    <defs>
-      <linearGradient id="gStar" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="#ffe9a3"/><stop offset="1" stop-color="#f4b942"/>
-      </linearGradient>
-    </defs>
-    ${thread}${body}
-  </svg>`;
+  return `<svg viewBox="0 0 44 56" width="${size || 44}" height="${size ? size * (56 / 44) : 56}" aria-hidden="true">${thread}${body}</svg>`;
 }
 
-/* Nota: los <defs> repetidos con el mismo id "gStar" son válidos en la práctica
-   porque el navegador usa el primero; se define uno por si el primero está oculto. */
-
-/* ── Posiciones de los adornos ─────────────── */
+/* ── Posiciones de los regalos ─────────────── */
 function buildSlots() {
   const rows = [
     { y: 16, n: 2, hw: 9 },
@@ -343,10 +387,9 @@ function buildSlots() {
 }
 const SLOTS = buildSlots();
 
-/* ── Decoración local (adornar el árbol) ───── */
+/* ── Silueta del árbol para decorar ────────── */
 const APEX = 10.5, BASE = 82.5, HALF_MAX = 36;
 
-// Ajusta un punto (en % del contenedor) a la silueta de la conífera
 function clampToTree(x, y) {
   if (y < 12) y = 12;
   if (y > 80) y = 80;
@@ -357,66 +400,53 @@ function clampToTree(x, y) {
   if (Math.abs(dx) > limit) x = 50 + Math.sign(dx || 1) * limit;
   return { x, y };
 }
-const decoCache = new Map();
 
-function decoKey() { return 'arbol_deco_' + ownerName.toLowerCase(); }
-
-function loadDecorations() {
-  document.querySelectorAll('.orn.deco').forEach((n) => n.remove());
-  if (decoCache.has(decoKey())) {
-    renderDeco(decoCache.get(decoKey()));
-    return;
-  }
-  let list = [];
-  try { list = JSON.parse(localStorage.getItem(decoKey()) || '[]'); } catch { list = []; }
-  decoCache.set(decoKey(), list);
-  renderDeco(list);
-}
-
-function renderDeco(list) {
-  list.forEach((d, i) => {
-    const p = clampToTree(d.x, d.y);
-    const node = document.createElement('span');
-    node.className = 'orn deco';
-    node.style.left = p.x + '%';
-    node.style.top = p.y + '%';
-    node.style.setProperty('--creak-delay', (i % 7) * 0.4 + 's');
-    node.innerHTML = svgOrnament(d.t, 'deco' + i + d.t, 38);
-    elOrnaments.appendChild(node);
-  });
-}
-
-elTreeWrap.addEventListener('click', (e) => {
+/* ── Decoración del árbol (guardada en la nube) ── */
+elTreeWrap.addEventListener('click', async (e) => {
   if (!decorType) return;
-  // No decorar al pulsar un deseo ya colgado
   if (e.target.closest('.orn.wish')) return;
 
   const rect = elTreeWrap.getBoundingClientRect();
-  let x = ((e.clientX - rect.left) / rect.width) * 100;
-  let y = ((e.clientY - rect.top) / rect.height) * 100;
-  ({ x, y } = clampToTree(x, y));
+  const raw = {
+    x: ((e.clientX - rect.left) / rect.width) * 100,
+    y: ((e.clientY - rect.top) / rect.height) * 100,
+  };
+  const p = clampToTree(raw.x, raw.y);
 
-  const list = decoCache.get(decoKey()) || [];
-  if (list.length >= 150) { toast('El árbol está muy lleno de adornos ✨'); return; }
-  list.push({ x: +x.toFixed(2), y: +y.toFixed(2), t: decorType });
-  decoCache.set(decoKey(), list);
-  localStorage.setItem(decoKey(), JSON.stringify(list));
+  if (decoraciones.length >= 150) { toast('Este árbol ya está muy adornado ✨'); return; }
 
+  const temp = { tipo: decorType, x: p.x, y: p.y };
+  decoraciones.push(temp);
+  appendDecoNode(temp, decoraciones.length - 1);
+  sparkle(p.x, p.y);
+
+  try {
+    const res = await fetch(REST + '/decoraciones', {
+      method: 'POST', headers: { ...HEADERS, Prefer: 'return=representation' },
+      body: JSON.stringify([{ arbol: slug, tipo: decorType, x: +p.x.toFixed(2), y: +p.y.toFixed(2) }]),
+    });
+    if (res.ok) {
+      const [row] = await res.json();
+      const idx = decoraciones.indexOf(temp);
+      if (idx >= 0) decoraciones[idx] = row;
+    }
+  } catch { toast('⚠️ No se pudo guardar el adorno (sin conexión)'); }
+});
+
+function appendDecoNode(d, i) {
   const node = document.createElement('span');
   node.className = 'orn deco';
-  node.style.left = x + '%';
-  node.style.top = y + '%';
-  node.innerHTML = svgOrnament(decorType, 'deco' + list.length + decorType, 38);
+  node.style.left = d.x + '%';
+  node.style.top = d.y + '%';
+  node.style.setProperty('--creak-delay', (i % 7) * 0.4 + 's');
+  node.innerHTML = svgOrnament(d.tipo, d.id || 'tmp' + i + d.tipo, 38);
   elOrnaments.appendChild(node);
-  sparkle(x, y);
-});
+}
 
-$('#btn-clear-decor').addEventListener('click', () => {
-  decoCache.set(decoKey(), []);
-  localStorage.removeItem(decoKey());
-  document.querySelectorAll('.orn.deco').forEach((n) => n.remove());
-  toast('🧹 Decoración retirada');
-});
+function renderDecorations() {
+  elOrnaments.querySelectorAll('.orn.deco').forEach((n) => n.remove());
+  decoraciones.forEach((d, i) => appendDecoNode(d, i));
+}
 
 $('#decor-picker').addEventListener('click', (e) => {
   const btn = e.target.closest('.decor-btn');
@@ -433,98 +463,138 @@ $('#decor-picker').addEventListener('click', (e) => {
   }
 });
 
-/* ── Deseos: carga y render ────────────────── */
-async function fetchDeseos() {
-  const res = await fetch(REST + '?select=*&order=created_at.asc&limit=200', { headers: HEADERS });
+/* ── Datos: regalos y mensajes ─────────────── */
+async function fetchRegalos() {
+  const res = await fetch(REST + '/regalos_meta?arbol=eq.' + encodeURIComponent(slug) + '&select=*&order=created_at.asc&limit=200', { headers: HEADERS });
   if (!res.ok) throw new Error('No se pudo leer el árbol (' + res.status + ')');
   return res.json();
 }
 
-function renderAll() {
-  // Contador
-  elCount.textContent = deseos.length;
+async function fetchMensajes() {
+  // El servidor solo responde con contenido el 25 de diciembre (RLS)
+  const res = await fetch(REST + '/arbol_deseos?arbol=eq.' + encodeURIComponent(slug) + '&select=id,mensaje&limit=200', { headers: HEADERS });
+  if (!res.ok) return new Map();
+  const rows = await res.json();
+  return new Map(rows.map((r) => [r.id, r.mensaje]));
+}
 
-  // Adornos en el árbol (máx. 48, los más recientes)
-  elOrnaments.querySelectorAll('.orn.wish').forEach((n) => n.remove());
-  const onTree = deseos.slice(-48);
-  lastPositions.clear();
-  onTree.forEach((d, i) => {
+async function fetchDecoraciones() {
+  const res = await fetch(REST + '/decoraciones?arbol=eq.' + encodeURIComponent(slug) + '&select=*&order=creada_en.asc&limit=200', { headers: HEADERS });
+  if (!res.ok) return [];
+  return res.json();
+}
+
+async function refreshAll() {
+  try {
+    const [reg, dec] = await Promise.all([fetchRegalos(), fetchDecoraciones()]);
+    decoraciones = dec;
+    lastSigDecor = decoraciones.map((d) => d.id || '').join(',');
+
+    const sig = reg.map((r) => r.id).join(',');
+    if (sig !== lastSigRegalos) {
+      lastSigRegalos = sig;
+      regalos = reg;
+    }
+    if (isNavidad()) mensajesAbiertos = await fetchMensajes();
+    renderAll();
+  } catch (err) {
+    /* silencioso: se reintenta en el próximo ciclo */
+  }
+}
+
+/* ── Render ────────────────────────────────── */
+function renderAll() {
+  const unlocked = isNavidad();
+
+  // Textos según el estado
+  const n = regalos.length;
+  elCount.textContent = n;
+  if (elSubtitle) {
+    elSubtitle.textContent = unlocked
+      ? (n === 1 ? 'Se abrió 1 regalo esta Navidad. ¡Tócalo para leerlo! ✨'
+                 : `Se abrieron ${n} regalos esta Navidad. ¡Tócalos para leerlos! ✨`)
+      : (n === 1 ? 'Hay 1 regalo guardado bajo este árbol. Se abrirá el 25 de diciembre. 🎁'
+                 : `Hay ${n} regalos guardados bajo este árbol. Se abrirán el 25 de diciembre. 🎁`);
+  }
+  elWallSub.textContent = unlocked
+    ? 'Todos los regalos abiertos esta Navidad, del más reciente al primero.'
+    : 'Cada tarjeta es un regalo envuelto: verás quién lo trajo, pero el mensaje se abre el 25 de diciembre. 🤫';
+
+  // Regalos colgados en el árbol (máx. 48, los más recientes)
+  elOrnaments.querySelectorAll('.orn.wish').forEach((nd) => nd.remove());
+  const onTree = regalos.slice(-48);
+  onTree.forEach((r, i) => {
     const slot = SLOTS[i % SLOTS.length];
-    lastPositions.set(d.id, slot);
     const node = document.createElement('button');
     node.className = 'orn wish';
     node.style.left = slot.x + '%';
     node.style.top = slot.y + '%';
     node.style.setProperty('--creak-delay', (i % 9) * 0.5 + 's');
-    node.innerHTML = svgOrnament(d.ornamento, d.id, 40);
-    node.setAttribute('aria-label', 'Deseo de ' + d.nombre);
-    node.addEventListener('click', () => openTag(d));
+    node.innerHTML = svgGift(r.ornamento, r.id, r.nombre, 40);
+    node.setAttribute('aria-label', 'Regalo de ' + r.nombre);
+    node.addEventListener('click', () => openGift(r));
     elOrnaments.appendChild(node);
   });
 
   // Muro
   elWallGrid.innerHTML = '';
-  const wall = [...deseos].reverse();
-  wall.forEach((d) => {
+  const wall = [...regalos].reverse();
+  wall.forEach((r) => {
     const card = document.createElement('article');
-    card.className = 'wish' + (isAI(d.nombre) ? ' ai' : '');
+    card.className = 'wish';
 
     const head = document.createElement('div');
     head.className = 'wish-head';
 
     const orn = document.createElement('span');
     orn.className = 'wish-orn';
-    orn.innerHTML = svgOrnament(d.ornamento, d.id, 26);
+    orn.innerHTML = svgGift(r.ornamento, r.id, r.nombre, 26);
 
     const name = document.createElement('span');
     name.className = 'wish-name';
-    name.textContent = d.nombre;
+    name.textContent = r.nombre;
 
     const date = document.createElement('span');
     date.className = 'wish-date';
-    date.textContent = fmtDate(d.created_at);
+    date.textContent = fmtDate(r.created_at);
 
-    head.append(orn, name);
-    if (isAI(d.nombre)) {
-      const chip = document.createElement('span');
-      chip.className = 'ai-chip';
-      chip.textContent = '🤖 IA';
-      head.append(chip);
-    }
-    head.append(date);
+    head.append(orn, name, date);
 
     const msg = document.createElement('p');
     msg.className = 'wish-msg';
-    msg.textContent = d.mensaje;
+    const mensaje = mensajesAbiertos.get(r.id);
+    msg.textContent = mensaje !== undefined
+      ? mensaje
+      : '🔒 Este regalo se abre el 25 de diciembre…';
 
-    card.addEventListener('click', () => openTag(d));
+    card.addEventListener('click', () => openGift(r));
     card.append(head, msg);
     elWallGrid.appendChild(card);
   });
 
-  elWallEmpty.classList.toggle('hidden', deseos.length > 0);
+  elWallEmpty.classList.toggle('hidden', regalos.length > 0);
 }
 
-async function refresh({ silent = true } = {}) {
-  try {
-    const data = await fetchDeseos();
-    const sig = data.map((d) => d.id).join(',');
-    if (sig === lastSignature) return;
-    lastSignature = sig;
-    deseos = data;
-    renderAll();
-  } catch (err) {
-    if (!silent) toast('❌ ' + err.message);
+/* ── Etiqueta / modal ──────────────────────── */
+function openGift(r) {
+  const unlocked = isNavidad();
+  const mensaje = mensajesAbiertos.get(r.id);
+
+  $('#tag-orn').innerHTML = svgGift(r.ornamento, r.id, r.nombre, 64);
+  $('#tag-ai').classList.add('hidden');
+
+  if (unlocked && mensaje !== undefined) {
+    $('#tag-msg').textContent = mensaje;
+    $('#tag-author').textContent = r.nombre;
+    $('#tag-date').textContent = 'abierto el ' + fmtDate(r.created_at);
+    $('#tag-lock').classList.add('hidden');
+  } else {
+    $('#tag-msg').textContent = 'Este regalo todavía está envuelto. Vuelve el 25 de diciembre para abrirlo. 🎄';
+    $('#tag-author').textContent = r.nombre;
+    $('#tag-date').textContent = 'colgado el ' + fmtDate(r.created_at);
+    $('#tag-lock').classList.remove('hidden');
   }
-}
 
-/* ── Etiqueta (modal) ──────────────────────── */
-function openTag(d) {
-  $('#tag-orn').innerHTML = svgOrnament(d.ornamento, d.id, 64);
-  $('#tag-msg').textContent = d.mensaje;
-  $('#tag-author').textContent = d.nombre;
-  $('#tag-date').textContent = 'colgado el ' + fmtDate(d.created_at);
-  $('#tag-ai').classList.toggle('hidden', !isAI(d.nombre));
   elModal.classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -554,7 +624,7 @@ function sparkle(xPct, yPct) {
   }
 }
 
-/* ── Formulario ────────────────────────────── */
+/* ── Formulario: empaquetar un regalo ──────── */
 const elMensaje = $('#f-mensaje');
 const elCharLeft = $('#char-left');
 elMensaje.addEventListener('input', () => {
@@ -565,15 +635,14 @@ const elOrnPicker = $('#orn-picker');
 elOrnPicker.addEventListener('click', (e) => {
   const btn = e.target.closest('.orn-opt');
   if (!btn) return;
-  wishType = btn.dataset.t;
+  wishWrap = btn.dataset.t;
   elOrnPicker.querySelectorAll('.orn-opt').forEach((b) => b.classList.toggle('active', b === btn));
 });
-elOrnPicker.querySelector('[data-t="bola"]').classList.add('active');
+elOrnPicker.querySelector('[data-t="rojo"]').classList.add('active');
 
-// Recordar el nombre entre visitas
-$('#f-nombre').value = localStorage.getItem('arbol_visitante') || '';
+$('#f-nombre').value = localStorage.getItem('mi_nombre') || '';
 $('#f-nombre').addEventListener('input', () => {
-  localStorage.setItem('arbol_visitante', $('#f-nombre').value.trim());
+  localStorage.setItem('mi_nombre', $('#f-nombre').value.trim());
 });
 
 elForm.addEventListener('submit', async (e) => {
@@ -588,41 +657,54 @@ elForm.addEventListener('submit', async (e) => {
 
   const btn = $('#btn-send');
   btn.disabled = true;
-  btn.querySelector('.btn-label').textContent = 'Colgando tu deseo… ✨';
+  btn.querySelector('.btn-label').textContent = 'Empaquetando tu regalo… 🎁';
 
   try {
-    const res = await fetch(REST, {
-      method: 'POST',
-      headers: { ...HEADERS, Prefer: 'return=representation' },
-      body: JSON.stringify([{ nombre, mensaje, ornamento: wishType }]),
+    const res = await fetch(REST + '/arbol_deseos', {
+      method: 'POST', headers: { ...HEADERS, Prefer: 'return=representation' },
+      body: JSON.stringify([{ arbol: slug, nombre, mensaje, ornamento: wishWrap }]),
     });
     if (!res.ok) {
       const detail = await res.json().catch(() => ({}));
-      throw new Error(detail.message || 'No se pudo colgar el deseo (' + res.status + ')');
+      throw new Error(detail.message || 'No se pudo colgar el regalo (' + res.status + ')');
     }
     const [row] = await res.json();
 
-    deseos.push(row);
-    lastSignature = deseos.map((d) => d.id).join(',');
+    regalos.push({ id: row.id, arbol: slug, nombre, ornamento: wishWrap, created_at: row.created_at });
+    lastSigRegalos = regalos.map((r) => r.id).join(',');
     renderAll();
 
-    const slot = lastPositions.get(row.id) || { x: 50, y: 40 };
+    const idx = regalos.length - 1;
+    const slot = SLOTS[(idx) % SLOTS.length];
     sparkle(slot.x, slot.y);
-    openTag(row);
-    formFeedback('¡Tu deseo ya brilla en el árbol! 🌟', 'ok');
+
+    // Confirmación: el regalo quedó guardado y se abrirá el 25
+    $('#tag-orn').innerHTML = svgGift(wishWrap, row.id, nombre, 64);
+    $('#tag-msg').textContent = isNavidad()
+      ? mensaje
+      : 'Tu regalo quedó guardado bajo el árbol. Se abrirá el 25 de diciembre. 🎄';
+    $('#tag-author').textContent = nombre;
+    $('#tag-date').textContent = 'empaquetado el ' + fmtDate(row.created_at);
+    $('#tag-lock').classList.toggle('hidden', isNavidad());
+    $('#tag-ai').classList.add('hidden');
+    elModal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+
+    formFeedback('🎁 Tu mensaje viajó envuelto como regalo.', 'ok');
     elMensaje.value = '';
     elCharLeft.textContent = '500';
   } catch (err) {
     formFeedback('❌ ' + err.message, 'err');
   } finally {
     btn.disabled = false;
-    btn.querySelector('.btn-label').textContent = 'Colgar mi deseo en el árbol 🌟';
+    btn.querySelector('.btn-label').textContent = 'Dejar mi regalo bajo el árbol 🎁';
   }
 });
 
 function formFeedback(text, cls) {
-  elFormMsg.textContent = text;
-  elFormMsg.className = 'form-msg ' + (cls || '');
+  const el = $('#form-msg');
+  el.textContent = text;
+  el.className = 'form-msg ' + (cls || '');
 }
 
 /* ── Cuenta regresiva ──────────────────────── */
@@ -634,27 +716,100 @@ function updateCountdown() {
   const isToday = now.getMonth() === 11 && now.getDate() === 25;
   const el = $('#countdown');
   if (isToday) {
-    el.textContent = '¡Hoy es Navidad!';
+    el.textContent = '¡Hoy se abren los regalos!';
   } else {
     const days = Math.ceil((target - now) / 86400000);
-    el.textContent = days === 1 ? 'mañana es Navidad' : 'faltan ' + days + ' días';
+    el.textContent = days === 1 ? 'mañana se abren' : 'faltan ' + days + ' días';
   }
 }
 updateCountdown();
 setInterval(updateCountdown, 60000);
+
+/* ── Compartir en redes sociales ───────────── */
+function shareUrl() {
+  const base = location.origin + location.pathname;
+  return ownerName ? base + '?arbol=' + encodeURIComponent(slug) : base;
+}
+
+function shareText() {
+  const de = ownerName ? ' el árbol de ' + ownerName : ' este árbol de Navidad';
+  return '🎄 Decora' + de + ' y déjame un regalo con tu mensaje lindo: se abrirá el 25 de diciembre ✨';
+}
+
+function updateShareLinks() {
+  const url = encodeURIComponent(shareUrl());
+  const txt = encodeURIComponent(shareText());
+  $('#sh-wa').href = 'https://wa.me/?text=' + txt + '%20' + url;
+  $('#sh-fb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + url + '&quote=' + txt;
+  $('#sh-x').href = 'https://twitter.com/intent/tweet?text=' + txt + '&url=' + url;
+  $('#sh-tg').href = 'https://t.me/share/url?url=' + url + '&text=' + txt;
+  $('#sh-mail').href = 'mailto:?subject=' + encodeURIComponent('🎄 Árbol de Navidad') + '&body=' + txt + '%0A' + url;
+}
+
+$('#sh-native').addEventListener('click', async () => {
+  const data = { title: '🎄 Árbol de Navidad', text: shareText(), url: shareUrl() };
+  if (navigator.share) {
+    try { await navigator.share(data); } catch { /* cancelado por el usuario */ }
+  } else {
+    try { await navigator.clipboard.writeText(data.url); toast('🔗 Enlace copiado'); }
+    catch { toast('Enlace: ' + data.url); }
+  }
+});
+
+// Instagram: no admite enlaces directos, así que se comparte la imagen del árbol
+$('#sh-ig').addEventListener('click', async () => {
+  try {
+    const resp = await fetch('og-image.png');
+    const blob = await resp.blob();
+    const file = new File([blob], 'arbol-de-navidad.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: '🎄 Árbol de Navidad',
+        text: shareText() + ' ' + shareUrl(),
+      });
+      return;
+    }
+    throw new Error('share-archivos-no-disponible');
+  } catch (err) {
+    if (err && err.name === 'AbortError') return;
+    window.open('og-image.png', '_blank');
+    toast('📸 Guarda la imagen, súbela a tu historia y deja el enlace en tu bio');
+  }
+});
+
+$('#btn-copy-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(shareUrl());
+    toast('🔗 Enlace copiado: comparte este árbol');
+  } catch {
+    toast('Enlace: ' + shareUrl());
+  }
+});
+
+$('#btn-share').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(shareUrl());
+    toast('🔗 Enlace copiado: comparte este árbol');
+  } catch {
+    toast('Enlace: ' + shareUrl());
+  }
+});
 
 /* ── Inicio ────────────────────────────────── */
 $('#foot-year').textContent = new Date().getFullYear();
 
 (function init() {
   const param = new URLSearchParams(location.search).get('arbol');
-  if (param) setOwner(param, { persist: true });
-  else {
-    const saved = localStorage.getItem('arbol_owner');
-    // Los árboles ya no pertenecen a nadie por defecto: cualquiera puede nombrar el suyo
-    setOwner(saved && saved !== 'Johan' ? saved : 'Navidad', { persist: false });
+  if (param) {
+    resolveDisplayName(param).then((nombre) => setOwner(nombre, { persist: false }));
+  } else {
+    const savedSlug = localStorage.getItem('mi_arbol');
+    const savedName = localStorage.getItem('mi_arbol_nombre');
+    if (savedSlug && savedName) setOwner(savedName, { persist: false });
+    else setOwner('', { persist: false });
   }
 
-  refresh({ silent: true });
-  setInterval(refresh, 30000); // nuevos deseos aparecen solos
+  refreshAll();
+  setInterval(refreshAll, 30000); // nuevos regalos aparecen solos
 })();
