@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@400;700&family=Quicksand:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=9" />
+  <link rel="stylesheet" href="style.css?v=10" />
 </head>
 <body>
 
@@ -59,7 +59,7 @@
         <button class="edit-name" id="btn-edit-name" title="Cambiar el nombre del árbol" aria-label="Cambiar el nombre del árbol">✏️</button>
       </h1>
 
-      <p class="subtitle" id="subtitle">…</p>
+      <p class="subtitle" id="subtitle">…</p><span id="count-deseos" class="hidden">0</span>
 
       <!-- Escena del árbol -->
       <div class="scene">
@@ -195,7 +195,7 @@
     <!-- MURO DE DESEOS -->
     <section class="wall" id="muro">
       <h2 class="wall-title">📜 Los regalos del árbol</h2>
-      <p class="wall-sub">Todos los mensajes colgados en el árbol, del más reciente al primero.</p>
+      <p class="wall-sub" id="wall-sub">Todos los mensajes colgados en el árbol, del más reciente al primero.</p>
       <div class="wall-grid" id="wall-grid"></div>
       <p class="wall-empty hidden" id="wall-empty">Todavía no hay deseos… ¡sé el primero en colgar uno! 🌟</p>
     </section>
@@ -260,6 +260,6 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
 </html>
