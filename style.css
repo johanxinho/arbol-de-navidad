@@ -158,9 +158,18 @@ main { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; paddin
   border-radius: 50%;
 }
 
-.tree-wrap { position: relative; width: min(88vw, 440px); margin: 0 auto; cursor: crosshair; }
+.tree-wrap {
+  position: relative; width: min(88vw, 440px); margin: 0 auto; cursor: crosshair;
+  touch-action: manipulation; -webkit-tap-highlight-color: transparent;
+}
 
 .tree { display: block; width: 100%; height: auto; filter: drop-shadow(0 18px 40px rgba(0, 0, 0, .5)); }
+
+/* Orden de capas explícito: el árbol nunca tapa los adornos
+   (el filter del SVG crea contexto de apilamiento y en Safari
+   pintaba por encima de la capa de adornos) */
+.tree { position: relative; z-index: 1; }
+.ornaments { z-index: 2; }
 
 .garland {
   stroke: rgba(255, 233, 163, .85);
@@ -198,6 +207,8 @@ main { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; paddin
 .orn .thread { stroke: rgba(255, 255, 255, .35); stroke-width: 1.5; }
 
 .orn.deco { pointer-events: none; }
+
+.decor-btn, .orn-opt, .chip, .share-btn { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 
 /* Destello al colocar */
 .sparkle {

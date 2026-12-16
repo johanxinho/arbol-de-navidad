@@ -314,6 +314,19 @@ function buildSlots() {
 const SLOTS = buildSlots();
 
 /* ── Decoración local (adornar el árbol) ───── */
+const APEX = 10.5, BASE = 82.5, HALF_MAX = 36;
+
+// Ajusta un punto (en % del contenedor) a la silueta de la conífera
+function clampToTree(x, y) {
+  if (y < 12) y = 12;
+  if (y > 80) y = 80;
+  let halfAt = ((y - APEX) / (BASE - APEX)) * HALF_MAX;
+  if (halfAt < 5) halfAt = 5;
+  const dx = x - 50;
+  const limit = halfAt - 3;
+  if (Math.abs(dx) > limit) x = 50 + Math.sign(dx || 1) * limit;
+  return { x, y };
+}
 const decoCache = new Map();
 
 function decoKey() { return 'arbol_deco_' + ownerName.toLowerCase(); }
@@ -332,10 +345,11 @@ function loadDecorations() {
 
 function renderDeco(list) {
   list.forEach((d, i) => {
+    const p = clampToTree(d.x, d.y);
     const node = document.createElement('span');
     node.className = 'orn deco';
-    node.style.left = d.x + '%';
-    node.style.top = d.y + '%';
+    node.style.left = p.x + '%';
+    node.style.top = p.y + '%';
     node.style.setProperty('--creak-delay', (i % 7) * 0.4 + 's');
     node.innerHTML = svgOrnament(d.t, 'deco' + i + d.t, 38);
     elOrnaments.appendChild(node);
@@ -344,10 +358,13 @@ function renderDeco(list) {
 
 elTreeWrap.addEventListener('click', (e) => {
   if (!decorType) return;
+  // No decorar al pulsar un deseo ya colgado
+  if (e.target.closest('.orn.wish')) return;
+
   const rect = elTreeWrap.getBoundingClientRect();
-  const x = ((e.clientX - rect.left) / rect.width) * 100;
-  const y = ((e.clientY - rect.top) / rect.height) * 100;
-  if (x < 4 || x > 96 || y < 4 || y > 96) return;
+  let x = ((e.clientX - rect.left) / rect.width) * 100;
+  let y = ((e.clientY - rect.top) / rect.height) * 100;
+  ({ x, y } = clampToTree(x, y));
 
   const list = decoCache.get(decoKey()) || [];
   if (list.length >= 150) { toast('El árbol está muy lleno de adornos ✨'); return; }
