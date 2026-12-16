@@ -85,7 +85,7 @@ function setOwner(name, { persist = true } = {}) {
     : 'Árbol de Navidad de ' + ownerName;
   if (persist) localStorage.setItem('arbol_owner', ownerName);
   const url = new URL(location.href);
-  if (ownerName.toLowerCase() === 'johan') url.searchParams.delete('arbol');
+  if (generic) url.searchParams.delete('arbol');
   else url.searchParams.set('arbol', ownerName);
   history.replaceState(null, '', url);
   if (typeof updateShareLinks === 'function') updateShareLinks();
