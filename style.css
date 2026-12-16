@@ -440,8 +440,16 @@ main { position: relative; z-index: 2; max-width: 1080px; margin: 0 auto; paddin
 .share-btn.tg  { background: #229ed9; }
 .share-btn.mail { background: linear-gradient(180deg, #ffe9a3, #d9a332); color: #241a05; }
 .share-btn.nat { background: linear-gradient(120deg, #7b5cff, #b84fd0); }
+.share-btn.ig {
+  background: radial-gradient(circle at 30% 110%, #fdf497 0%, #fd5949 45%, #d6249f 60%, #285aeb 90%);
+}
 
 .copy-link { display: inline-block; }
+
+.share-hint {
+  font-size: .8rem; color: var(--ink-dim); line-height: 1.55;
+  margin: 4px auto 14px; max-width: 460px;
+}
 
 /* ── Pie ───────────────────────────────────── */
 .foot { text-align: center; margin-top: clamp(60px, 10vw, 100px); color: var(--ink-dim); font-size: .92rem; }

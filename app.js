@@ -164,6 +164,29 @@ $('#btn-copy-link').addEventListener('click', async () => {
   }
 });
 
+// Instagram: no admite enlaces directos, así que se comparte la imagen del árbol
+$('#sh-ig').addEventListener('click', async () => {
+  try {
+    const resp = await fetch('og-image.png');
+    const blob = await resp.blob();
+    const file = new File([blob], 'arbol-de-navidad.png', { type: 'image/png' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({
+        files: [file],
+        title: '🎄 Árbol de Navidad',
+        text: shareText() + ' ' + shareUrl(),
+      });
+      return;
+    }
+    throw new Error('share-archivos-no-disponible');
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // el usuario cerró la hoja
+    // Alternativa: abrir la imagen para guardarla y subirla manualmente
+    window.open('og-image.png', '_blank');
+    toast('📸 Guarda la imagen, súbela a tu historia y deja el enlace en tu bio');
+  }
+});
+
 /* ── Estrellas del cielo ───────────────────── */
 (function makeStars() {
   const box = $('#stars');
