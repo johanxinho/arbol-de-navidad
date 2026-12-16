@@ -42,6 +42,8 @@ const elWallEmpty = $('#wall-empty');
 const elWallSub = $('#wall-sub');
 const elModal = $('#modal');
 const elToast = $('#toast');
+const elSnow = $('#snow');
+const elForm = $('#form-deseo');
 
 /* ── Estado ────────────────────────────────── */
 let ownerName = '';            // nombre visible ('' = árbol genérico "Navidad")
