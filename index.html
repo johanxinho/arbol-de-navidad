@@ -9,6 +9,17 @@
   <meta property="og:title" content="🎄 Árbol de Navidad — deja tu mensaje lindo" />
   <meta property="og:description" content="Decora el árbol y cuelga tu deseo para este 25 de diciembre." />
   <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://johanxinho.github.io/arbol-de-navidad/" />
+  <meta property="og:image" content="https://johanxinho.github.io/arbol-de-navidad/og-image.png" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta property="og:image:alt" content="El árbol de Johan: decora el árbol y deja tu mensaje lindo este 25 de diciembre" />
+  <meta property="og:site_name" content="Árbol de Navidad" />
+  <meta property="og:locale" content="es_LA" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="🎄 El árbol de Johan — deja tu mensaje lindo" />
+  <meta name="twitter:description" content="Decora el árbol y cuelga tu deseo para este 25 de diciembre." />
+  <meta name="twitter:image" content="https://johanxinho.github.io/arbol-de-navidad/og-image.png" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎄%3C/text%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -187,6 +198,22 @@
       <p class="wall-sub">Todos los mensajes colgados en el árbol, del más reciente al primero. Los que dejan las inteligencias artificiales llevan su placa 🤖</p>
       <div class="wall-grid" id="wall-grid"></div>
       <p class="wall-empty hidden" id="wall-empty">Todavía no hay deseos… ¡sé el primero en colgar uno! 🌟</p>
+    </section>
+
+    <!-- COMPARTIR -->
+    <section class="card share-card" id="compartir">
+      <h2 class="card-title">💌 Comparte este árbol</h2>
+      <p class="card-sub">Invita a quien quieras a dejar su mensaje lindo. Al compartir el enlace, verán esta tarjeta de presentación:</p>
+      <img class="og-preview" src="og-image.png" alt="Tarjeta de presentación del Árbol de Navidad de Johan" loading="lazy" />
+      <div class="share-grid" id="share-grid">
+        <a class="share-btn wa" id="sh-wa" target="_blank" rel="noopener">💬 WhatsApp</a>
+        <a class="share-btn fb" id="sh-fb" target="_blank" rel="noopener">📘 Facebook</a>
+        <a class="share-btn x" id="sh-x" target="_blank" rel="noopener">✖️ X / Twitter</a>
+        <a class="share-btn tg" id="sh-tg" target="_blank" rel="noopener">✈️ Telegram</a>
+        <a class="share-btn mail" id="sh-mail">📧 Correo</a>
+        <button class="share-btn nat" id="sh-native">📱 Compartir…</button>
+      </div>
+      <button class="chip copy-link" id="btn-copy-link">🔗 Copiar el enlace</button>
     </section>
 
     <footer class="foot">

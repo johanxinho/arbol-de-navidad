@@ -83,6 +83,7 @@ function setOwner(name, { persist = true } = {}) {
   if (ownerName.toLowerCase() === 'johan') url.searchParams.delete('arbol');
   else url.searchParams.set('arbol', ownerName);
   history.replaceState(null, '', url);
+  if (typeof updateShareLinks === 'function') updateShareLinks();
   loadDecorations();
 }
 
@@ -114,6 +115,45 @@ $('#btn-share').addEventListener('click', async () => {
     toast('🔗 Enlace copiado: comparte este árbol');
   } catch {
     toast('Enlace: ' + location.href);
+  }
+});
+
+/* ── Compartir en redes sociales ───────────── */
+function shareUrl() {
+  const base = location.origin + location.pathname;
+  return ownerName.toLowerCase() === 'johan' ? base : base + '?arbol=' + encodeURIComponent(ownerName);
+}
+
+function shareText() {
+  return '🎄 Decora el árbol de ' + ownerName + ' y deja tu mensaje lindo para este 25 de diciembre ✨';
+}
+
+function updateShareLinks() {
+  const url = encodeURIComponent(shareUrl());
+  const txt = encodeURIComponent(shareText());
+  $('#sh-wa').href = 'https://wa.me/?text=' + txt + '%20' + url;
+  $('#sh-fb').href = 'https://www.facebook.com/sharer/sharer.php?u=' + url + '&quote=' + txt;
+  $('#sh-x').href = 'https://twitter.com/intent/tweet?text=' + txt + '&url=' + url;
+  $('#sh-tg').href = 'https://t.me/share/url?url=' + url + '&text=' + txt;
+  $('#sh-mail').href = 'mailto:?subject=' + encodeURIComponent('🎄 El árbol de ' + ownerName) + '&body=' + txt + '%0A' + url;
+}
+
+$('#sh-native').addEventListener('click', async () => {
+  const data = { title: '🎄 Árbol de Navidad de ' + ownerName, text: shareText(), url: shareUrl() };
+  if (navigator.share) {
+    try { await navigator.share(data); } catch { /* cancelado por el usuario */ }
+  } else {
+    try { await navigator.clipboard.writeText(data.url); toast('🔗 Enlace copiado'); }
+    catch { toast('Enlace: ' + data.url); }
+  }
+});
+
+$('#btn-copy-link').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(shareUrl());
+    toast('🔗 Enlace copiado: comparte este árbol');
+  } catch {
+    toast('Enlace: ' + shareUrl());
   }
 });
 
